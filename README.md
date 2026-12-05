@@ -1,8 +1,10 @@
 # Packet Tracker and Simulator
 
-**Independent open-source alternative to Cisco Packet Tracer. No login required. No data collection or telemetry.**
+**A free, independent, open-source alternative to Cisco Packet Tracer, with GNS3-inspired networking workflows. No login required. No data collection or telemetry.**
 
 A network simulator for **Linux and Windows** with visual topology editing, traffic simulation and an agent API. Create, configure, inspect and test virtual networks locally without a mandatory account.
+
+We have also used GNS3 as a practical reference for advanced network lab workflows and aim to incorporate selected capabilities into our own simulator. Current features include device consoles, configurable network services, routing, switching, packet-event inspection and AI-agent-driven topology construction. Our longer-term direction includes lightweight device operating environments, container and virtual-machine integration, and isolated cybersecurity training for SOC, penetration testing and CTF exercises. GNS3-style real-device emulation is a development goal, not a claim of full compatibility or an existing GNS3 integration.
 
 ![Packet Tracker and Simulator native Linux desktop showing a fully connected 97-device, eight-arm star topology](assets/screenshots/network-topology.png)
 
@@ -24,7 +26,7 @@ python3 desktop.py --server --port 8778 --state /tmp/packet-tracker-star-demo.js
 python3 tools/demo_agent_star.py --url http://127.0.0.1:8778 --delay 0.08
 ```
 
-> **Independent project:** Not affiliated with, endorsed by or sponsored by Cisco. Cisco Packet Tracer is a third-party product; this simulator uses its own models and has documented limitations.
+> **Independent project:** Not affiliated with, endorsed by or sponsored by Cisco or GNS3. Cisco Packet Tracer and GNS3 are separate third-party projects; this simulator uses its own models and has documented limitations.
 
 The primary CLI command is ./packet-tracker-simulator. The legacy netlab CLI remains available for backward compatibility. Some devices and protocols use intentionally simplified simulation models.
 
