@@ -52,3 +52,9 @@
 #workspace.diagram-logical .diagram-edge.diagram-hover .diagram-signal{
  display:block;stroke-width:1.1;filter:drop-shadow(0 0 2px #fff);
 }
+
+/* Classic logical canvas: simple labels, filled device silhouettes, and real port-state markers. */
+#workspace.diagram-logical .node:has(> .classic-canvas) .name{font-weight:500}
+#workspace.diagram-logical .node .classic-canvas{width:56px;height:40px}
+#workspace.diagram-logical .node .port-led{display:none}
+#workspace.diagram-logical .diagram-signal{stroke:#fff;stroke-width:.7}

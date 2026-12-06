@@ -24,7 +24,7 @@ Protocol implementations are intentionally simplified; supported behavior varies
 
 ### Desktop workspace
 
-The desktop opens a new blank workspace on each normal launch, preserving previous projects in independent recovery sessions. The neutral black, white and grey interface keeps original canvas and network-status colours. Learning activities open in a movable, resizable, non-modal window with section navigation and supported-field results; the main topology stays interactive. Linux Qt and packaged activity workflows have been tested. Physical multi-monitor placement and native Windows verification remain pending.
+The desktop opens a new blank workspace on each normal launch, preserving previous projects in independent recovery sessions. The neutral black, white and grey interface surrounds a classic-style logical canvas with original filled network symbols, simple cable-type colours and live green-triangle/red-circle port indicators. The artwork is independently drawn, not a bundled proprietary icon pack. Learning activities open in a movable, resizable, non-modal window with section navigation and supported-field results; the main topology stays interactive. Linux Qt and packaged activity workflows have been tested. Physical multi-monitor placement and native Windows verification remain pending.
 
 ## Network simulation without login
 

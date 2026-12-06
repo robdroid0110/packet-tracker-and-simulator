@@ -21,7 +21,7 @@
   for(const [name,g]of Object.entries(settings().groups||{})){
    const row=document.createElement('div');row.className='diagram-group-row';const text=document.createElement('span');text.textContent=name+' · '+g.members.length+' devices';row.append(text,button(g.collapsed?'Expand':'Collapse',safely(async()=>{await mutate({action:'diagram_collapse',name,collapsed:!g.collapsed});controls()})),button('Ungroup',safely(async()=>{await mutate({action:'diagram_ungroup',name});controls()})));dialog.append(row);
   }
-  const hint=document.createElement('p');hint.textContent='Port lights: green = up/forwarding, amber = spanning-tree blocked, red = link down, black = console. Solid = standard cable, dashed = crossover, cyan = fiber. The indicators show real simulator status, not packet direction. Select a cable for interface details. Escape clears focus.';dialog.append(hint,button('Close',()=>dialog.close()));
+  const hint=document.createElement('p');hint.textContent='Port lights: green = up/forwarding, amber = spanning-tree blocked, red = link down, black = console. Black = copper, dashed = crossover, orange = fiber, blue = console, red dashed = serial. Link status is indicated at endpoints. The indicators show real simulator status, not packet direction. Select a cable for interface details. Escape clears focus.';dialog.append(hint,button('Close',()=>dialog.close()));
  }
  const launcher=button('Topology display',()=>{controls();dialog.showModal()});launcher.id='topologyDisplayBtn';document.getElementById('toolRail').append(launcher);
  const banner=document.createElement('div');banner.id='diagramPreview';banner.hidden=true;work.append(banner);
@@ -77,6 +77,7 @@
   }
   return [perimeter(first,dx,dy),perimeter(second,-dx,-dy)];
  }
+ const triangle=({x,y})=>[ [x,y-5],[x-5,y+4],[x+5,y+4] ].map(p=>p.join(',')).join(' ');
  const pathData=points=>points.map((p,i)=>(i?'L':'M')+p.x+' '+p.y).join(' ');
  function dragCables(members){
   if(!logical())return;if(!members){paint();return}
@@ -93,10 +94,15 @@
     if(original[last-1].x===original[last].x)points[last-1].x=b.x;else points[last-1].y=b.y;
    }
    for(const path of g.querySelectorAll('path'))path.setAttribute('d',pathData(points));
-   const circles=g.querySelectorAll('circle'),texts=g.querySelectorAll('text');
+   const circles=g.querySelectorAll('.diagram-port'),texts=g.querySelectorAll('text');
    for(const [i,p] of [a,b].entries()){
     const dx=p.x-Number(circles[i].getAttribute('cx')),dy=p.y-Number(circles[i].getAttribute('cy'));
     circles[i].setAttribute('cx',p.x);circles[i].setAttribute('cy',p.y);
+    const other=i?a:b,vx=other.x-p.x,vy=other.y-p.y,d=Math.hypot(vx,vy)||1;
+    const center={x:p.x+vx/d*12,y:p.y+vy/d*12};
+    const marker=g.querySelector('.diagram-signal[data-end="'+i+'"]');
+    if(marker?.tagName==='polygon')marker.setAttribute('points',triangle(center));
+    else if(marker){marker.setAttribute('cx',center.x);marker.setAttribute('cy',center.y)}
     texts[i].setAttribute('x',Number(texts[i].getAttribute('x'))+dx);texts[i].setAttribute('y',Number(texts[i].getAttribute('y'))+dy);
    }
   }
@@ -143,10 +149,10 @@
    const fiber=l.cable?.startsWith('fiber');
    const serial=l.cable?.startsWith('serial');
    const consoleCable=l.cable==='console'||l.cable==='octal';
-   const lineColor=!l.up?'#c74444':fiber?'#18819d':consoleCable?'#4d5867':'#243e51';
-   const dash=l.cable?.includes('cross')?'6 5':serial?'5 3':consoleCable?'3 4':'';
+   const lineColor=fiber?'#d07c20':consoleCable?'#52a4d2':serial?'#b84a41':'#222222';
+   const dash=l.cable?.includes('cross')?'6 5':serial?'5 3':'';
    const path=svg('path',{d:pathData(points),fill:'none',stroke:lineColor,
-    'stroke-width':2,'stroke-dasharray':dash,'class':'diagram-cable'});
+    'stroke-width':1.6,'stroke-dasharray':dash,'class':'diagram-cable'});
    g.append(path);
    const hit=path.cloneNode();hit.setAttribute('class','diagram-hit');hit.setAttribute('stroke','transparent');hit.setAttribute('stroke-width','12');hit.setAttribute('tabindex','0');hit.setAttribute('role','button');hit.setAttribute('aria-label',l.a_device+' '+l.a_if+' to '+l.b_device+' '+l.b_if+' · '+(l.cable||'auto')+' · '+(l.up?'up':'down: '+(l.status||'no carrier'))+(l.lights?.length?' · '+l.lights.map(light=>light.device+':'+light.interface+' '+light.color+(light.dce?' (DCE clock source)':'')).join('; '):''));
    const activate=e=>{e.stopPropagation();edgeFocus=key;focus=null;highlight();status(hit.getAttribute('aria-label'))};hit.onclick=activate;hit.onfocus=()=>{edgeFocus=key;focus=null;highlight()};hit.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();activate(e)}};hit.onpointerenter=()=>{g.classList.add('diagram-hover');reveal(g)};hit.onpointerleave=()=>{g.classList.remove('diagram-hover');highlight()};const title=svg('title');title.textContent=hit.getAttribute('aria-label');hit.append(title);g.append(hit);
@@ -158,21 +164,9 @@
     const vx=other.x-p.x,vy=other.y-p.y;
     const distance=Math.hypot(vx,vy)||1,ux=vx/distance,uy=vy/distance;
     const center={x:p.x+ux*12,y:p.y+uy*12};
-    const perpendicular={x:-uy,y:ux};
-    let marker;
-    if(signal==='black'){
-     marker=svg('circle',{'class':'diagram-signal',cx:center.x,cy:center.y,r:4,fill:color});
-    }else if(signal==='amber'){
-     const points=[[ux*4,uy*4],[perpendicular.x*4,perpendicular.y*4],
-      [-ux*4,-uy*4],[-perpendicular.x*4,-perpendicular.y*4]]
-      .map(([x,y])=>(center.x+x)+','+(center.y+y)).join(' ');
-     marker=svg('polygon',{'class':'diagram-signal',points,fill:color});
-    }else{
-     const points=[[ux*5,uy*5],[-ux*4+perpendicular.x*4,-uy*4+perpendicular.y*4],
-      [-ux*4-perpendicular.x*4,-uy*4-perpendicular.y*4]]
-      .map(([x,y])=>(center.x+x)+','+(center.y+y)).join(' ');
-     marker=svg('polygon',{'class':'diagram-signal',points,fill:color});
-    }
+    const marker=signal==='green'
+      ?svg('polygon',{'class':'diagram-signal',points:triangle(center),fill:color,'data-end':i})
+      :svg('circle',{'class':'diagram-signal',cx:center.x,cy:center.y,r:4,fill:color,'data-end':i});
     const tooltip=svg('title');
     tooltip.textContent=(i?l.b_device+':'+l.b_if:l.a_device+':'+l.a_if)+' — '+
       ({green:'Link up / forwarding',amber:'STP blocking / discarding',
