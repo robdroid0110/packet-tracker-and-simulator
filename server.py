@@ -15,6 +15,8 @@ from copy import deepcopy
 from netsim.model import NetworkLab, LabError
 from netsim.cli import CommandProcessor
 from netsim.capabilities import PRODUCT, CONTROL_PLANE_VERSION, registry
+from netsim.http_access import local_access
+from netsim.isolated_runtime import API_PATH as LINUX_RUNTIME_PATH, LinuxRuntime, RuntimeBusy, RuntimeUnavailable
 from netsim.device_catalog import CATALOG
 from netsim.original_icons import icon_svg
 from netsim.workspace_list import workspace_list, action_to_command, workspace_list_schema
@@ -49,6 +51,7 @@ BACKUPS = Path(os.environ.get("PACKETTRACKER_BACKUPS", str(ROOT / "labs" / "back
 LAB = NetworkLab()
 LOCK = threading.RLock()
 PROC = CommandProcessor(LAB)
+LINUX_RUNTIME = LinuxRuntime(enabled=os.environ.get("PACKETTRACKER_LINUX_RUNTIME") == "1")
 
 if STATE.exists():
     try:
@@ -101,8 +104,104 @@ class Handler(SimpleHTTPRequestHandler):
                 self.connection.settimeout(old_timeout)
         self._json({'ok': False, 'error': message}, 413)
 
+    def _investigation(self, body=None):
+        from netsim.investigation import (AccessDenied, PATH, Sessions, StaleRevision, schema,
+                                          validate_challenge)
+        from netsim.investigation_archive import CheckpointConflict, report_path
+        from netsim.investigation_package import export_package, fields, reference_package
+
+        def bearer():
+            prefix, _, value = self.headers.get("Authorization", "").partition(" ")
+            return value if prefix.lower() == "bearer" and len(value) <= 128 else ""
+
+        if not local_access(self):
+            self._json({"ok": False, "error": "investigations are served on the local simulator"}, 403)
+            return
+        url = urlparse(self.path)
+        with LOCK:
+            if not hasattr(self.server, "investigations"):
+                self.server.investigations = Sessions(report_path(STATE))
+            sessions = self.server.investigations
+        try:
+            if body is None:
+                route = unquote(url.path)
+                if route == PATH + "/schema":
+                    if url.query:
+                        raise LabError("investigation schema takes no query")
+                    self._json(schema())
+                    return
+                query = parse_qs(url.query, keep_blank_values=True)
+                required = {"run_id", "device"} if route == PATH + "/runtime" else {"run_id"}
+                optional = {PATH + "/observations": {"before", "query"}, PATH: {"observation"},
+                            PATH + "/events": {"after", "through", "limit"}}
+                if not required <= query.keys() or query.keys() - required - optional.get(route, set()) or any(len(v) != 1 for v in query.values()):
+                    raise LabError("invalid investigation query")
+                observation = int(query["observation"][0]) if "observation" in query else None
+                if route == PATH + "/metrics":
+                    payload = sessions.metrics(query["run_id"][0], bearer()).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(payload)
+                elif route == PATH + "/observations":
+                    before = int(query["before"][0]) if "before" in query else None
+                    self._json(sessions.observations(query["run_id"][0], bearer(), before, query.get("query", [""])[0]))
+                elif route == PATH + "/events":
+                    cursor = {key: int(query[key][0]) for key in optional[route] if key in query}
+                    self._json(sessions.events(query["run_id"][0], bearer(), **cursor))
+                elif route == PATH + "/runtime":
+                    self._json(sessions.device_runtime(query["run_id"][0], bearer(), query["device"][0]))
+                elif route == PATH + "/report":
+                    self._json(sessions.retained_report(query["run_id"][0], bearer()))
+                else:
+                    self._json(sessions.view(query["run_id"][0], bearer(), observation))
+            elif body.get("action") == "start":
+                fields(body, {"action"}, {"challenge", "profile"})
+                if "profile" in body and ("challenge" in body or not isinstance(body["profile"], str)):
+                    raise LabError("choose a challenge package or a reference profile")
+                self._json(sessions.start(body.get("challenge"), profile=body.get("profile")), 201)
+            elif body.get("action") == "validate":
+                fields(body, {"action", "challenge"})
+                self._json(validate_challenge(body["challenge"]))
+            elif body.get("action") == "export":
+                fields(body, {"action", "challenge"})
+                self._json(export_package(body["challenge"]))
+            elif body.get("action") == "example":
+                fields(body, {"action"}, {"profile"})
+                self._json({"ok": True, "challenge": reference_package(body.get("profile", "policy"))})
+            else:
+                self._json(sessions.action(body, bearer()))
+        except AccessDenied as exc:
+            self._json({"ok": False, "error": str(exc)}, 403)
+        except (StaleRevision, CheckpointConflict) as exc:
+            self._json({"ok": False, "error": str(exc)}, 409)
+        except (LabError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            self._json({"ok": False, "error": str(exc)}, 400)
+
     def do_GET(self):
         path = unquote(urlparse(self.path).path)
+        if path == LINUX_RUNTIME_PATH:
+            if not local_access(self):
+                self._json({"ok": False, "error": "The isolated runtime requires the loopback simulator."}, 403)
+                return
+            try:
+                query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+                if query.keys() - {"device"} or len(query.get("device", [None])) != 1:
+                    raise LabError("specify at most one modeled server")
+                with LOCK:
+                    result = LINUX_RUNTIME.describe(LAB, query.get("device", [None])[0])
+                self._json(result)
+            except LabError as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+            return
+        if path in {"/api/cyber-range/investigation", "/api/cyber-range/investigation/schema",
+                    "/api/cyber-range/investigation/metrics", "/api/cyber-range/investigation/observations",
+                    "/api/cyber-range/investigation/runtime", "/api/cyber-range/investigation/report",
+                    "/api/cyber-range/investigation/events"}:
+            self._investigation()
+            return
         if path.startswith("/assets/icons/"):
             identifier = path.removeprefix("/assets/icons/")
             if not identifier or len(identifier)>250 or ".." in identifier or "\\" in identifier:
@@ -114,6 +213,61 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("cache-control","public, max-age=86400")
             self.end_headers();self.wfile.write(raw)
             return
+        if path in {"/api/cyber-range/enterprise/archive","/api/cyber-range/enterprise/report"}:
+            from netsim.enterprise_archive import progress, report
+            try:
+                q=parse_qs(urlparse(self.path).query,keep_blank_values=True)
+                with LOCK:
+                    if path.endswith("/archive"):
+                        if q:raise LabError("archive takes no filters")
+                        self._json(progress(LAB))
+                    else:
+                        if set(q)!={"run_id"} or len(q["run_id"])!=1:raise LabError("one run_id is required")
+                        self._json(report(LAB,q["run_id"][0]))
+            except LabError as exc:self._json({"ok":False,"error":str(exc)},400)
+            return
+        if path in {"/api/cyber-range/enterprise","/api/cyber-range/enterprise/schema"}:
+            from netsim.enterprise_training import view, schema
+            if urlparse(self.path).query:
+                self._json({"ok":False,"error":"enterprise endpoint takes no filters"},400);return
+            with LOCK:self._json(schema() if path.endswith("/schema") else view(LAB))
+            return
+        if path == "/api/cyber-range/exercises/report":
+            from netsim.exercise_runner import archived_report
+            try:
+                q=parse_qs(urlparse(self.path).query,keep_blank_values=True)
+                if set(q)!={"run_id"} or len(q["run_id"])!=1:raise LabError("one run_id is required")
+                with LOCK:self._json(archived_report(LAB,q["run_id"][0]))
+            except LabError as exc:self._json({"ok":False,"error":str(exc)},400)
+            return
+        if path in {"/api/cyber-range/exercises", "/api/cyber-range/exercises/schema"}:
+            from netsim.exercise_runner import view, schema
+            if urlparse(self.path).query:
+                self._json({"ok":False,"error":"exercise endpoint takes no filters"},400);return
+            with LOCK:self._json(schema() if path.endswith("/schema") else view(LAB))
+            return
+        if path in {"/api/cyber-range/incidents", "/api/cyber-range/incidents/schema"}:
+            from netsim.incident_cases import view, schema
+            if urlparse(self.path).query:
+                self._json({"ok":False,"error":"incident endpoint takes no filters"},400);return
+            with LOCK:self._json(schema() if path.endswith("/schema") else view(LAB))
+            return
+        if path in {"/api/cyber-range/soc", "/api/cyber-range/soc/schema"}:
+            from netsim.defensive_soc import view, schema
+            try:
+                query=parse_qs(urlparse(self.path).query,keep_blank_values=True)
+                if set(query)-{"kind","outcome"} or any(len(v)!=1 for v in query.values()):
+                    raise LabError("invalid SOC filters")
+                if path.endswith("/schema"):
+                    if query:raise LabError("schema takes no filters")
+                    self._json(schema())
+                else:
+                    with LOCK:self._json(view(LAB,query.get("kind",[None])[0],query.get("outcome",[None])[0]))
+            except LabError as exc:self._json({"ok":False,"error":str(exc)},400)
+            return
+        if path == "/api/cyber-range/schema":
+            from netsim.cyber_range import schema
+            self._json(schema());return
         if path == '/api/v1/connectivity/schema':
             from netsim.connectivity import schema
             self._json(schema());return
@@ -150,6 +304,14 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 with LOCK:self._json(schema() if path.endswith('/schema') else view(LAB,parse_qs(urlparse(self.path).query).get('device',[None])[0]))
             except (LabError,ValueError,TypeError,KeyError) as exc:self._json({'ok':False,'error':str(exc)},400)
+            return
+        if path in {"/api/device-runtime", "/api/device-runtime/schema"}:
+            from netsim.runtime import schema, view
+            try:
+                with LOCK:
+                    self._json(schema() if path.endswith('/schema') else view(LAB, parse_qs(urlparse(self.path).query).get('device',[None])[0]))
+            except (LabError, ValueError, TypeError) as exc:
+                self._json({'ok': False, 'error': str(exc)}, 400)
             return
         if path in {"/api/simulation","/api/simulation/schema"}:
             from netsim.simulation import view,schema
@@ -297,6 +459,12 @@ class Handler(SimpleHTTPRequestHandler):
             with LOCK:
                 self._json({"ok": True, "backups": list_snapshots(BACKUPS)})
             return
+        if path == "/api/ai-connection":
+            from netsim.agent_connection import connection
+            if not local_access(self):self._json({"ok":False,"error":"local connection setup only"},403);return
+            try:self._json({"ok":True,**connection(self.server).status()})
+            except (ValueError,OSError) as exc:self._json({"ok":False,"error":str(exc)},400)
+            return
         if path == "/api/health":
             self._json({"ok": True, "service": "packet-tracker", "product": PRODUCT, "version": CONTROL_PLANE_VERSION})
             return
@@ -328,6 +496,13 @@ class Handler(SimpleHTTPRequestHandler):
             self._json({"ok": False, "error": "cross-origin requests are not allowed"}, 403)
             return
         path = unquote(urlparse(self.path).path)
+        if path == LINUX_RUNTIME_PATH + "/probe":
+            if not local_access(self):
+                self._json({"ok": False, "error": "The isolated runtime requires the loopback simulator."}, 403)
+                return
+            if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+                self._json({"ok": False, "error": "JSON content type required."}, 400)
+                return
         if path.startswith("/assets/icons/"):
             identifier = path.removeprefix("/assets/icons/")
             if not identifier or len(identifier)>250 or ".." in identifier or "\\" in identifier:
@@ -339,8 +514,20 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("cache-control","public, max-age=86400")
             self.end_headers();self.wfile.write(raw)
             return
+        if path == "/api/ai-connection/action":
+            if not local_access(self,write=True):
+                self._json({"ok":False,"error":"same-origin local connection setup only"},403);return
+            if self.headers.get("content-type","").split(";")[0].strip().lower()!="application/json":
+                self._json({"ok":False,"error":"JSON content type required"},400);return
+            try:n=int(self.headers.get("content-length","0"))
+            except ValueError:n=0
+            if not 2<=n<=8192:
+                self._json({"ok":False,"error":"AI setup request size invalid"},400);return
         try:
             n = int(self.headers.get("content-length", "0"))
+            if path == LINUX_RUNTIME_PATH + "/probe" and not 2 <= n <= 4096:
+                self._reject_large_request(n, "invalid isolated runtime request size")
+                return
             if n < 0 or n > 17_000_000:
                 error={'code':'request_too_large','message':'request exceeds the 17 MB limit'} if path == '/api/v1/connectivity/ping' else 'request exceeds the 17 MB limit'
                 self._reject_large_request(n,error);return
@@ -350,6 +537,10 @@ class Handler(SimpleHTTPRequestHandler):
                 self._reject_large_request(n,'workspace request exceeds 17 MB');return
             if path == "/api/lab/import" and (n<2 or n>11_000_000):
                 self._reject_large_request(n,'lab import request exceeds size limit');return
+            if path == "/api/cyber-range/investigation/action":
+                from netsim.investigation_package import MAX_PACKAGE_BYTES
+                if n > MAX_PACKAGE_BYTES:
+                    self._reject_large_request(n, "investigation package exceeds the size limit");return
             body = json.loads(self.rfile.read(n) or b"{}")
             if not isinstance(body,dict):
                 error={'code':'invalid_request','message':'request body must be a JSON object'} if path == '/api/v1/connectivity/ping' else 'request body must be a JSON object'
@@ -357,6 +548,56 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as e:
             error={'code':'invalid_request','message':str(e)} if path == '/api/v1/connectivity/ping' else str(e)
             self._json({"ok": False, "error": error}, 400); return
+        if path == LINUX_RUNTIME_PATH + "/probe":
+            try:
+                self._json(LINUX_RUNTIME.probe(LAB, LOCK, body))
+            except RuntimeBusy as exc:
+                self._json({"ok": False, "error": str(exc)}, 409)
+            except RuntimeUnavailable as exc:
+                self._json({"ok": False, "error": str(exc)}, 503)
+            except LabError as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+            return
+        if path == "/api/cyber-range/investigation/action":
+            self._investigation(body)
+            return
+        if path == "/api/ai-connection/action":
+            from netsim.agent_connection import connection
+            if not local_access(self,write=True):self._json({"ok":False,"error":"same-origin local connection setup only"},403);return
+            try:self._json({"ok":True,**connection(self.server).action(body)})
+            except (ValueError,OSError) as exc:self._json({"ok":False,"error":str(exc)},400)
+            return
+        if path == "/api/cyber-range/enterprise/action":
+            from netsim.enterprise_training import view
+            with LOCK:
+                output=PROC.execute("enterprise "+shlex.quote(json.dumps(body)))
+                ok=command_ok(output)
+                if ok:save_state()
+                self._json({"ok":ok,"output":output,"enterprise":view(LAB)},200 if ok else 400)
+            return
+        if path == "/api/cyber-range/exercises/action":
+            from netsim.exercise_runner import view
+            with LOCK:
+                output=PROC.execute("exercise "+shlex.quote(json.dumps(body)))
+                ok=command_ok(output)
+                if ok:save_state()
+                self._json({"ok":ok,"output":output,"exercise":view(LAB)},200 if ok else 400)
+            return
+        if path == "/api/cyber-range/incidents/action":
+            from netsim.incident_cases import view
+            with LOCK:
+                output=PROC.execute("incident "+shlex.quote(json.dumps(body)))
+                ok=command_ok(output)
+                if ok:save_state()
+                self._json({"ok":ok,"output":output,"incidents":view(LAB)},200 if ok else 400)
+            return
+        if path == "/api/cyber-range/generate":
+            from netsim.cyber_range import generate
+            try:
+                self._json(generate(body))
+            except (LabError, ValueError, TypeError) as exc:
+                self._json({"ok":False,"error":str(exc)},400)
+            return
         if path == '/api/v1/connectivity/ping':
             from ipaddress import ip_address
             def invalid(code, message):
@@ -495,6 +736,7 @@ class Handler(SimpleHTTPRequestHandler):
             source, url = body.get("source"), body.get("url")
             if not isinstance(source, str) or not isinstance(url, str):
                 self._json({"ok": False, "error": "source and URL required"}, 400); return
+            from netsim.model import HttpTransitError
             with LOCK:
                 try:
                     if LAB.simulation['mode']=='simulation':
@@ -504,6 +746,9 @@ class Handler(SimpleHTTPRequestHandler):
                     response = LAB.http_request(source, url)
                     save_state()
                     self._json({**response, "state": LAB.to_dict()})
+                except HttpTransitError as exc:
+                    save_state()
+                    self._json({**exc.result(),"state":LAB.to_dict()},400)
                 except (ValueError, RuntimeError) as exc:
                     save_state()
                     self._json({"ok": False, "error": str(exc), "state": LAB.to_dict()}, 400)
@@ -527,6 +772,19 @@ class Handler(SimpleHTTPRequestHandler):
                 ok=command_ok(output)
                 if ok:save_state()
                 self._json({'ok':ok,'output':output,'state':LAB.to_dict()},200 if ok else 400)
+            return
+        if path == "/api/device-runtime/action":
+            from netsim.runtime import RUNTIME_ACTIONS
+            if not isinstance(body.get('action'), str) or body['action'] not in RUNTIME_ACTIONS:
+                self._json({'ok': False, 'error': 'unknown device runtime action'}, 400)
+                return
+            with LOCK:
+                output = PROC.execute('device-config ' + shlex.quote(json.dumps(body)))
+                if output.startswith('ERROR:'):
+                    self._json({'ok': False, 'error': output.removeprefix('ERROR: ')}, 400)
+                else:
+                    save_state()
+                    self._json({'ok': True, 'result': json.loads(output)})
             return
         if path == "/api/simulation/action":
             with LOCK:

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://robdroid0110.github.io/packet-tracker-and-simulator/sitemap.xml

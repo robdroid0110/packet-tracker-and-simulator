@@ -135,6 +135,7 @@ class PhysicalWorkspaceModelTests(unittest.TestCase):
                 lambda raw:raw["physical_locations"]["building0"].update(width=9000),
                 lambda raw:raw["physical_locations"]["city0"].update(parent="closet0"),
                 lambda raw:raw["physical_device_details"]["PC1"].update(surface="shelf",shelf=0),
+                lambda raw:raw["physical_device_details"]["PC1"].update(x=276,y=10100),
                 lambda raw:raw["physical_shelves"].update(closet0=21),
             ]:
                 data=json.loads(json.dumps(baseline))
@@ -142,6 +143,26 @@ class PhysicalWorkspaceModelTests(unittest.TestCase):
                 path.write_text(json.dumps(data))
                 with self.subTest(data=data):
                     with self.assertRaises(LabError):NetworkLab().load(str(path))
+
+    def test_large_default_placement_round_trip_and_legacy_grid_recovery(self):
+        lab = NetworkLab()
+        for index in range(1000):
+            lab.add_device("pc", f"PC{index}")
+        details = lab.physical_device_details
+        self.assertEqual(len({(p["x"], p["y"]) for p in details.values()}), 1000)
+        self.assertEqual(details["PC453"]["y"], 9990)
+        self.assertEqual(details["PC454"]["y"], 90)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "lab.json"
+            lab.save(str(path))
+            restored = NetworkLab()
+            restored.load(str(path))
+            self.assertEqual(restored.physical_device_details, details)
+            raw = json.loads(path.read_text())
+            raw["physical_device_details"]["PC454"].update(x=275, y=10100)
+            path.write_text(json.dumps(raw))
+            restored.load(str(path))
+            self.assertEqual(restored.physical_device_details["PC454"], details["PC454"])
 
     def test_physical_api_projection_and_commands(self):
         projection=physical_view(self.lab,"closet0")

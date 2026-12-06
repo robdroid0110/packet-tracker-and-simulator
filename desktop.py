@@ -93,7 +93,11 @@ def desktop_window(url,smoke_test=False):
    window.setWindowIcon(QIcon(str(ROOT/'web'/'packet-tracker-simulator.svg')))
    view=BrowserView();view.settings().setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanOpenWindows,True);window.setCentralWidget(view);window.resize(1440,900);window.show()
    def download(item):
-    path,_=QFileDialog.getSaveFileName(window,'Save lab',item.downloadFileName(),'Packet Tracker and Simulator lab (*.json);;All files (*)')
+    name=item.downloadFileName()
+    telemetry=name.lower().endswith('.ndjson')
+    title='Save telemetry' if telemetry else 'Save lab'
+    file_filter='Newline-delimited JSON (*.ndjson)' if telemetry else 'Packet Tracker and Simulator lab (*.json)'
+    path,_=QFileDialog.getSaveFileName(window,title,name,file_filter+';;All files (*)')
     if path:
      destination=Path(path);item.setDownloadDirectory(str(destination.parent));item.setDownloadFileName(destination.name);item.accept()
     else:item.cancel()

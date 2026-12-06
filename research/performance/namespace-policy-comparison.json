@@ -1,0 +1,34 @@
+{
+  "modeled": {
+    "baseline_status": 200,
+    "denied": {
+      "code": "acl_in_denied",
+      "device": "GATEWAY",
+      "interface": "g0/0",
+      "stage": "forward"
+    },
+    "restored_status": 200
+  },
+  "linux": {
+    "baseline": {
+      "status": 200,
+      "body": "isolated HTTP service"
+    },
+    "denied": {
+      "status": null,
+      "outcome": "timeout"
+    },
+    "restored": {
+      "status": 200,
+      "body": "isolated HTTP service"
+    },
+    "drop_counter": 1,
+    "router_interfaces": [
+      "lo",
+      "pt-gateway-a",
+      "pt-gateway-b"
+    ],
+    "router_peak_rss_kib": 25348
+  },
+  "elapsed_ms": 1609.58
+}

@@ -98,6 +98,18 @@ class ForwardingScopeTests(unittest.TestCase):
                 break
         self.assertEqual(next(iter(new.simulation['pdus'].values()))['status'], 'Successful')
 
+    def test_named_http_and_packet_state_match_after_trunk_and_address_changes(self):
+        new = load('campus')
+        old = deepcopy(new)
+        original = lambda lab: lab.http_request('PC1', 'http://campus.lab/')
+        self.assertEqual(self.assert_equivalent(old, new, original)['status'], 200)
+        for lab in (old, new):
+            lab.set_interface_state('SW1', 'g0/1', False)
+            lab.set_ip('WEB', 'eth0', '172.16.3.21/24')
+            lab.dns_record('DNS', 'updated.campus.lab', '172.16.3.21')
+        updated = lambda lab: lab.http_request('PC1', 'http://updated.campus.lab/')
+        self.assertEqual(self.assert_equivalent(old, new, updated)['resolved_ip'], '172.16.3.21')
+
     def test_exceptions_nested_labs_and_save_load_do_not_leak_topology(self):
         one = load('campus')
         two = deepcopy(one)

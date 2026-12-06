@@ -27,10 +27,41 @@ class SamplesTests(unittest.TestCase):
    self.command('sample load '+ident)
    for cmd in commands:self.command(cmd)
    self.assertTrue(json.loads(self.command('sample check '+ident))['passed'])
+ def test_dns_recovery_preserves_security_policy_and_grader_is_read_only(self):
+  import json
+  from netsim.device_config import action
+  self.command('sample load troubleshoot-dns-policy')
+  def console(device,command):
+   return action(self.lab,{'device':device,'action':'host_command','command':command})
+  def check():
+   before=copy.deepcopy(self.lab.to_dict())
+   result=json.loads(self.command('sample check troubleshoot-dns-policy'))
+   self.assertEqual(before,self.lab.to_dict())
+   return result['passed']
+  self.assertFalse(console('Client','nslookup lesson.example')['ok'])
+  self.assertFalse(self.lab.devices['Web'].config.get('dns_query_log'))
+  self.assertFalse(check())
+  for cmd in ['enable','configure terminal','ip access-list extended POLICY','no 10','end']:
+   self.assertFalse(self.command('ios R1 '+cmd).startswith('%'))
+  failure=console('Client','nslookup lesson.example')
+  self.assertIn('NXDOMAIN',failure['error'])
+  self.assertFalse(check())
+  self.command('dns-add Web lesson.example 198.51.100.2')
+  self.assertEqual(console('Client','nslookup lesson.example'),'198.51.100.2')
+  self.assertEqual(console('Client','nslookup lesson.example'),'198.51.100.2')
+  self.assertTrue(check())
+  self.assertEqual([r['outcome'] for r in self.lab.devices['Web'].config['dns_query_log']],
+                   ['nxdomain','answer','cached'])
+  for cmd in ['configure terminal','interface g0/0','no ip access-group POLICY in','end']:
+   self.assertFalse(self.command('ios R1 '+cmd).startswith('%'))
+  self.assertFalse(check())
+  self.command('sample load troubleshoot-dns-policy')
+  self.assertFalse(self.lab.devices['Web'].config.get('dns_query_log'))
+  self.assertFalse(check())
  def test_invalid_sample_and_translations(self):
   before=copy.deepcopy(self.lab.to_dict());self.assertTrue(self.cp.execute('sample load ../../etc/passwd').startswith('ERROR:'));self.assertEqual(before,self.lab.to_dict())
   for language in ('rus','zho','hin','ara','por','fra','ben','ind','jpn'):
-   self.assertEqual(len(catalog(language)['samples']),4)
+   self.assertEqual(len(catalog(language)['samples']),len(catalog()['samples']))
   self.assertEqual(catalog('spa')['samples'][0]['title'],'Seguir ARP e ICMP')
   pack=translation_template();pack.update(id='hin',name='हिन्दी');self.assertEqual(validate_translation(pack)['name'],'हिन्दी')
   pack['translations']['concept-arp']['title']+='%1'

@@ -1,0 +1,257 @@
+import asyncio
+import base64
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from threading import Event, RLock
+from time import monotonic, sleep
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+from netsim.isolated_runtime import LinuxRuntime, RuntimeBusy, RuntimeUnavailable
+from netsim.model import LabError, NetworkLab
+
+
+PAYLOAD = {"source": "Client", "target": "App", "address": "198.51.100.2"}
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def build_lab():
+    lab = NetworkLab()
+    for kind, name in (("pc", "Client"), ("router", "Gateway"), ("server", "App")):
+        lab.add_device(kind, name)
+    for host, port, network in (("Client", "g0/0", "192.0.2"), ("App", "g0/1", "198.51.100")):
+        lab.connect(host, "eth0", "Gateway", port)
+        lab.set_ip(host, "eth0", network + ".2/24")
+        lab.set_ip("Gateway", port, network + ".1/24")
+        lab.set_gateway(host, network + ".1")
+    return lab
+
+
+class RuntimeBoundaryTests(unittest.TestCase):
+    def setUp(self):
+        self.lab = build_lab()
+        self.lock = RLock()
+        self.runtime = LinuxRuntime(enabled=True)
+
+    @patch.object(LinuxRuntime, "_unavailable", return_value=None)
+    @patch("netsim.isolated_runtime._run_worker", return_value={"status": 200})
+    def test_forwarding_listener_and_config_snapshot(self, worker, _available):
+        def probe():
+            before = self.lab.to_dict()
+            result = self.runtime.probe(self.lab, self.lock, PAYLOAD)
+            self.assertEqual(self.lab.to_dict(), before)
+            return result
+
+        result = probe()
+        self.assertEqual(result["modeled"]["paths"], {"forward": ["Client", "Gateway", "App"],
+                                                      "reply": ["App", "Gateway", "Client"]})
+        self.assertEqual(result["wire"]["status"], 200)
+        self.lab.add_acl_rule("Gateway", "WEB", "deny", "tcp", "any", PAYLOAD["address"], 10, destination_port=80)
+        self.lab.set_access_group("Gateway", "g0/0", "WEB", "in")
+        denied = probe()
+        self.assertEqual(denied["modeled"]["reason"]["code"], "acl_in_denied")
+        self.assertIsNone(denied["wire"])
+        self.lab.set_access_group("Gateway", "g0/0", None, "in")
+        self.lab.http_service("App", False)
+        self.assertEqual(probe()["modeled"]["reason"]["code"], "modeled_service_disabled")
+        self.lab.set_interface_state("Gateway", "g0/1", False)
+        self.assertFalse(probe()["modeled"]["allowed"])
+        worker.assert_called_once()
+
+    @patch("netsim.isolated_runtime._run_worker")
+    def test_requires_explicit_opt_in_and_valid_target(self, worker):
+        disabled = LinuxRuntime()
+        self.assertFalse(disabled.describe(self.lab)["available"])
+        with self.assertRaises(RuntimeUnavailable):
+            disabled.probe(self.lab, self.lock, PAYLOAD)
+        with patch.object(self.runtime, "_unavailable", return_value=None):
+            for request in ({**PAYLOAD, "path": "http://example.invalid"}, {**PAYLOAD, "address": "192.0.2.2"},
+                            {**PAYLOAD, "address": "127.0.0.1"}, {**PAYLOAD, "source": "App"}):
+                with self.subTest(request=request), self.assertRaises(LabError):
+                    self.runtime.probe(self.lab, self.lock, request)
+        worker.assert_not_called()
+
+    @patch.object(LinuxRuntime, "_unavailable", return_value=None)
+    def test_worker_slot_released_after_failure(self, _available):
+        launched, finish = Event(), Event()
+
+        def fail(*_args):
+            launched.set()
+            if not finish.wait(5):
+                raise TimeoutError("test worker timed out")
+            raise RuntimeUnavailable("fixture failed")
+
+        with patch("netsim.isolated_runtime._run_worker", side_effect=fail), ThreadPoolExecutor(max_workers=1) as pool:
+            run = pool.submit(self.runtime.probe, self.lab, self.lock, PAYLOAD)
+            try:
+                self.assertTrue(launched.wait(3))
+                self.assertTrue(self.runtime.describe(self.lab)["busy"])
+                with self.assertRaises(RuntimeBusy):
+                    self.runtime.probe(self.lab, self.lock, PAYLOAD)
+            finally:
+                finish.set()
+            with self.assertRaisesRegex(RuntimeUnavailable, "fixture failed"):
+                run.result(timeout=5)
+        self.assertFalse(self.runtime.describe(self.lab)["busy"])
+
+
+def _wait_for(predicate, timeout=5):
+    end = monotonic() + timeout
+    while monotonic() < end:
+        result = predicate()
+        if result:
+            return result
+        sleep(.025)
+    raise AssertionError("timed out waiting for isolated runtime evidence")
+
+
+def _descendants(pid):
+    children = Path(f"/proc/{pid}/task/{pid}/children")
+    try:
+        ids = [int(child) for child in children.read_text().split()]
+    except FileNotFoundError:
+        return []
+    return ids + [nested for child in ids for nested in _descendants(child)]
+
+
+def _running(pid):
+    try:
+        state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+        return state not in ("Z", "X")
+    except FileNotFoundError:
+        return False
+
+
+@unittest.skipUnless(sys.platform == "linux" and os.environ.get("PTS_TEST_LINUX_RUNTIME") == "1",
+                     "enable the optional real Linux runtime checks with PTS_TEST_LINUX_RUNTIME=1")
+class LiveRuntimeTests(unittest.TestCase):
+    @contextmanager
+    def engine(self, folder):
+        ready, state = folder / "ready.json", folder / "lab.json"
+        lab = build_lab()
+        lab.save(str(state))
+        env = {key: value for key, value in os.environ.items() if key != "PACKETTRACKER_BACKUPS"}
+        env["PACKETTRACKER_LINUX_RUNTIME"] = "1"
+        args = [sys.executable, str(ROOT / "desktop.py"), "--server", "--port", "0", "--state", str(state),
+                "--ready-file", str(ready)]
+        with subprocess.Popen(args, env=env, stdout=subprocess.DEVNULL) as process:
+            try:
+                def get_url():
+                    if process.poll() is not None:
+                        raise AssertionError("simulator exited")
+                    return f"http://127.0.0.1:{json.loads(ready.read_text())['port']}" if ready.exists() else None
+
+                yield _wait_for(get_url), state
+            finally:
+                process.terminate()
+                process.wait(timeout=5)
+
+    @staticmethod
+    def request(url, path, body=None, headers=None):
+        fields = {"Content-Type": "application/json", **(headers or {})}
+        req = Request(url + path, None if body is None else json.dumps(body).encode(), fields)
+        try:
+            with urlopen(req, timeout=12) as response:
+                return response.status, json.load(response)
+        except HTTPError as response:
+            with response:
+                return response.code, json.load(response)
+
+    def test_http_endpoint_pass_through_and_model_denial(self):
+        probe = "/api/linux-runtime/probe"
+        with TemporaryDirectory(prefix="pt-runtime-test-") as temporary:
+            folder = Path(temporary)
+            with self.engine(folder) as (url, state):
+                status, info = self.request(url, "/api/linux-runtime?device=App")
+                self.assertEqual(status, 200)
+                self.assertTrue(info["available"], info)
+                self.assertEqual(info["sources"], ["Client"])
+                self.assertEqual(self.request(url, probe, PAYLOAD, {"Host": "test.invalid"})[0], 403)
+                self.assertEqual(self.request(url, probe, PAYLOAD, {"Origin": "http://test.invalid"})[0], 403)
+                self.assertEqual(self.request(url, probe, {**PAYLOAD, "path": "/other"})[0], 400)
+
+                before = state.read_bytes()
+                links_before = json.loads(subprocess.check_output(["ip", "-j", "link", "show"]))
+                status, result = self.request(url, probe, PAYLOAD)
+                self.assertEqual(status, 200, result)
+                wire = result["wire"]
+                capture = folder / "health.pcap"
+                capture.write_bytes(base64.b64decode(wire["pcap"], validate=True))
+                self.assertEqual(capture.stat().st_size, wire["capture_bytes"])
+                decoded = subprocess.check_output(["tshark", "-n", "-r", str(capture), "-Y", "http", "-T", "fields",
+                                                   "-e", "eth.src", "-e", "ip.src", "-e", "ip.dst", "-e", "http.request.uri",
+                                                   "-e", "http.response.code"], text=True, timeout=6)
+                rows = [line.split("\t") for line in decoded.strip("\n").splitlines()]
+                self.assertTrue(any(mac and src == wire["client"] and dst == wire["server"] and uri == "/health"
+                                    for mac, src, dst, uri, _ in rows))
+                self.assertTrue(any(mac and src == wire["server"] and dst == wire["client"] and code == "200"
+                                    for mac, src, dst, _, code in rows))
+                links_after = json.loads(subprocess.check_output(["ip", "-j", "link", "show"]))
+                self.assertEqual([link["ifname"] for link in links_after], [link["ifname"] for link in links_before])
+                self.assertEqual(state.read_bytes(), before)
+
+                _, changed = self.request(url, "/api/batch", {"commands": [
+                    "acl Gateway WEB deny tcp any any", "access-group Gateway g0/0 WEB in"]})
+                self.assertTrue(changed["ok"], changed)
+                _, denial = self.request(url, probe, PAYLOAD)
+                self.assertEqual(denial["modeled"]["reason"]["code"], "acl_in_denied")
+                self.assertIsNone(denial["wire"])
+
+    def test_controller_exit_stops_live_namespace(self):
+        self.assertIsNotNone(shutil.which("tcpdump"))
+        with TemporaryDirectory(prefix="pt-runtime-cleanup-") as temporary:
+            folder = Path(temporary)
+            marker = folder / "capture-started"
+            stub = folder / "tcpdump"
+            stub.write_text(f"#!{sys.executable}\nfrom pathlib import Path\nfrom time import sleep\n"
+                            f"Path({str(marker)!r}).touch()\nsleep(20)\n")
+            stub.chmod(0o700)
+            env = {**os.environ, "PATH": str(folder) + os.pathsep + os.environ["PATH"]}
+            runner = "import shutil; from netsim.isolated_runtime import _run_worker; _run_worker(shutil.which('unshare'), shutil.which('python3'))"
+            with subprocess.Popen([sys.executable, "-c", runner], cwd=ROOT, env=env) as process:
+                try:
+                    _wait_for(marker.exists)
+                    descendants = _descendants(process.pid)
+                    self.assertGreaterEqual(len(descendants), 4)
+                finally:
+                    process.kill()
+                    process.wait(timeout=3)
+                _wait_for(lambda: not any(_running(pid) for pid in descendants), timeout=3)
+
+    def test_agent_opt_in_and_real_probe(self):
+        if not (ROOT / "tools" / "packet_tracker_mcp.py").is_file():
+            self.skipTest("the optional local MCP adapter is absent")
+        try:
+            from mcp import ClientSession, StdioServerParameters
+            from mcp.client.stdio import stdio_client
+        except ImportError:
+            self.skipTest("optional MCP SDK not installed")
+
+        async def exercise(port):
+            for writable in (False, True):
+                args = [str(ROOT / "tools" / "packet_tracker_mcp.py"), "--port", str(port), "--linux-runtime"]
+                if writable:
+                    args.append("--write")
+                parameters = StdioServerParameters(command=sys.executable, args=args)
+                async with stdio_client(parameters) as (reader, writer), ClientSession(reader, writer) as client:
+                    await client.initialize()
+                    names = {tool.name for tool in (await client.list_tools()).tools}
+                    self.assertIn("packet_tracker_linux_runtime", names)
+                    self.assertEqual("packet_tracker_isolated_http" in names, writable)
+                    if writable:
+                        reply = (await client.call_tool("packet_tracker_isolated_http", PAYLOAD)).model_dump(by_alias=True)
+                        self.assertFalse(reply.get("isError"), reply)
+                        proof = reply.get("structuredContent") or json.loads(reply["content"][0]["text"])
+                        self.assertEqual(proof["wire"]["status"], 200)
+
+        with TemporaryDirectory(prefix="pt-runtime-agent-") as folder, self.engine(Path(folder)) as (url, _):
+            asyncio.run(exercise(int(url.rsplit(":", 1)[1])))

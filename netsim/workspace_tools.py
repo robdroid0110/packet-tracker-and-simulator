@@ -36,10 +36,16 @@ def validate(raw):
     templates=raw.get('templates',{})
     if not isinstance(templates,dict) or len(templates)>40:raise LabError('maximum 40 templates')
     if len(json.dumps(templates))>16_000_000:raise LabError('template library exceeds 16MB')
+    templates=deepcopy(templates)
     for key,t in templates.items():
         if not isinstance(key,str) or not key or len(key)>64 or not isinstance(t,dict) or t.get('kind') not in ('device','cluster','physical') or not isinstance(t.get('description'),str) or len(t['description'])>500:raise LabError('invalid template')
         data=t.get('lab')
         if not isinstance(data,dict) or data.get('workspace_tools'):raise LabError('template must not contain nested libraries')
+        devices=data.get('devices',{})
+        if isinstance(devices,dict):
+            for device in devices.values():
+                if isinstance(device,dict):
+                    device.pop('runtime',None)
         src=read_lab(data)
         origin=t.get('origin_m')
         if origin is not None:
@@ -55,7 +61,7 @@ def validate(raw):
             if descendants(src.clusters,root)!=set(src.clusters) or src.physical_locations:raise LabError('template contains unrelated containers')
             if {n for c in src.clusters.values() for n in c['devices']}!=set(src.devices):raise LabError('template contains unrelated devices')
         if t['kind']=='physical' and (descendants(src.physical_locations,root)!=set(src.physical_locations) or src.clusters or any(loc not in src.physical_locations for loc in src.device_locations.values())):raise LabError('template contains unrelated locations')
-    state['templates']=deepcopy(templates)
+    state['templates']=templates
     return state
 
 def descendants(items,root):
@@ -97,6 +103,7 @@ def capture(lab,body):
     src.simulation=simulation_defaults()
     src.workspace_tools=defaults()
     data=src.to_dict();data.pop('workspace_tools');data['events']=[];data['packet_events']=[];data['packet_counter']=0
+    for device in data['devices'].values():device.pop('runtime',None)
     from .physical_distance import location_origin_m
     return {'kind':kind,'root':root,'description':body.get('description',''),'lab':data,
             'origin_m':list(location_origin_m(lab,root)) if kind=='physical' else None}

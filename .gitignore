@@ -42,3 +42,9 @@ research/*-evidence.json
 *.pka
 *.pkt
 labs/demos/*.json
+
+# Local investigation checkpoints and owner invitation exports
+*.investigations.sqlite3*
+*invitation*.json
+*resume*.json
+HANDOFF.md

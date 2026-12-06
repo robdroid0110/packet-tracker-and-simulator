@@ -41,9 +41,25 @@ def conf(d):
  c=settings(d);d.config=c;return c
 
 def service(d,name):
- from .device_config import settings
- c=settings(d)
- return c['services'].get(name,{'enabled':d.http_enabled if name=='http' else d.dns_enabled if name=='dns' else False})
+ return deepcopy(d.config.get('services',{}).get(name,{'enabled':_legacy_enabled(d,name)}))
+
+def _legacy_enabled(d,name):
+ return d.http_enabled if name=='http' else d.dns_enabled if name=='dns' else False
+
+def enabled(d,name):
+ configured=d.config.get('services',{}).get(name)
+ return bool(configured.get('enabled')) if isinstance(configured,dict) else bool(_legacy_enabled(d,name))
+
+def managed_web(d):
+ return profile(d) in {'home-router','meraki','controller','wlc','observer','firewall','iox-router'}
+
+def web_endpoint(d):
+ return d.kind=='server' or managed_web(d)
+
+def listening(d,name):
+ return (d.powered and d.config.get('boot_state')!='rommon'
+         and (name!='http' or web_endpoint(d) or name in d.config.get('services',{}))
+         and d.config.get('app_packages',{}).get(name,True) and enabled(d,name))
 
 def endpoint(lab,address):
  if address in lab.devices:
@@ -55,14 +71,44 @@ def endpoint(lab,address):
  if not owner:raise LabError('no device owns destination IP')
  return lab.devices[owner[0]],ip
 
-def transit(lab,source,target,protocol):
+def _service_headers(lab,source,ip,protocol,reply=False,source_port=1025):
+ origin=lab._source_ip_for_destination(source,ip)
+ transport,port=PORTS[protocol]
+ return {'ethernet':{'model':'derived from forwarding path'},
+         'direction':'reply' if reply else 'request',
+         'ipv4':{'source':ip if reply else origin,'destination':origin if reply else ip},
+         'transport':{'protocol':transport,'source_port':port if reply else source_port,
+                      'destination_port':source_port if reply else port}}
+
+def transit(lab,source,target,protocol,*,diagnostic=None,source_port=1025):
  d,ip=endpoint(lab,target)
  if protocol not in PORTS:raise LabError('unknown service protocol')
- ok,go,back=lab._transit(source,ip,PORTS[protocol][0],destination_port=PORTS[protocol][1]);lab._trace_packet(protocol.upper(),go,'Service request to '+str(PORTS[protocol][1]),ok)
+ ok,go,back=lab._transit(source,ip,PORTS[protocol][0],source_port=source_port,
+                       destination_port=PORTS[protocol][1],diagnostic=diagnostic)
+ if not ok and diagnostic is not None:
+  reply=diagnostic.get('stage')=='reply'
+  path=back if reply else go
+  reason=diagnostic.get('reason') or {}
+  hops=[name for name in path if name in lab.devices]
+  header=_service_headers(lab,source,ip,protocol,reply,source_port)
+  if len(hops)>1:lab._trace_packet(protocol.upper(),hops,'Service packet forwarded',True,headers=header)
+  node=reason.get('device',source)
+  lab._packet_event(protocol.upper(),node,node,'Service packet dropped: '+reason.get('code','transport_unreachable'),False,
+                    headers={**header,'diagnostic':reason})
+ else:
+  lab._trace_packet(protocol.upper(),go,'Service request to '+str(PORTS[protocol][1]),ok,
+                    headers=_service_headers(lab,source,ip,protocol,source_port=source_port) if protocol=='dns' or diagnostic is not None else None)
  if not ok:raise LabError(protocol.upper()+' request unreachable or denied')
  if go and go[-1] in lab.devices:d=lab.devices[go[-1]]
- if not service(d,protocol).get('enabled'):raise LabError(protocol.upper()+' service is disabled')
- lab._trace_packet(protocol.upper(),back,'Service response',True)
+ if not listening(d,protocol):
+  if diagnostic is not None:
+   reason={'code':'modeled_service_disabled','device':d.name,'service':protocol}
+   diagnostic.update(stage='service',reason=reason)
+   headers=_service_headers(lab,source,ip,protocol,True,source_port)
+   lab._packet_event(protocol.upper(),d.name,source,'Service is not listening',False,headers={**headers,'diagnostic':reason})
+  raise LabError(protocol.upper()+' service is disabled')
+ lab._trace_packet(protocol.upper(),back,'Service response',True,
+                   headers=_service_headers(lab,source,ip,protocol,True,source_port) if protocol=='dns' or diagnostic is not None else None)
  return d,ip
 
 def auth(d,protocol,user,password,permission=None):
@@ -71,6 +117,12 @@ def auth(d,protocol,user,password,permission=None):
  if not account or account['password']!=password:raise LabError('authentication failed')
  if permission and permission not in account.get('permissions',[]):raise LabError('permission denied: '+permission)
  return account
+
+def _record_dns_query(lab, server, source, name, outcome):
+ entries=server.config.setdefault('dns_query_log',[])
+ entries.append({'client':source,'name':name,'outcome':outcome,'packet_sequence':lab.packet_counter})
+ del entries[:-64]
+
 
 def resolve_dns(lab,source,hostname):
  name=lab._valid_dns_name(hostname);client=lab._device(source)
@@ -81,23 +133,34 @@ def resolve_dns(lab,source,hostname):
   seen.add((current,name));d,ip=transit(lab,source,current,'dns');s=service(d,'dns');records=s.get('records',{})
   cache=conf(d)['services'].setdefault('dns',{'enabled':d.dns_enabled}).setdefault('cache',{})
   cached=cache.get(name)
-  if cached and cached['expires']>lab.simulation['master_time']:return cached['value']
+  if cached and cached['expires']>lab.simulation['master_time']:
+   _record_dns_query(lab,d,source,name,'cached')
+   return cached['value']
   cache.pop(name,None)
   if name in d.dns_records:
-   address=d.dns_records[name];cache[name]={'value':address,'expires':lab.simulation['master_time']+records.get(name,{}).get('ttl',300)};return address
+   address=d.dns_records[name];cache[name]={'value':address,'expires':lab.simulation['master_time']+records.get(name,{}).get('ttl',300)}
+   _record_dns_query(lab,d,source,name,'answer')
+   return address
   record=records.get(name)
   if record and record['type']=='A':
-   cache[name]={'value':record['value'],'expires':lab.simulation['master_time']+record.get('ttl',300)};return record['value']
-  if record and record['type']=='CNAME':name=record['value'];continue
+   cache[name]={'value':record['value'],'expires':lab.simulation['master_time']+record.get('ttl',300)}
+   _record_dns_query(lab,d,source,name,'answer')
+   return record['value']
+  if record and record['type']=='CNAME':
+   _record_dns_query(lab,d,source,name,'alias')
+   name=record['value'];continue
   delegates=[(zone,r) for zone,r in records.items() if r['type']=='NS' and (name==zone or name.endswith('.'+zone))]
   if delegates:
+   _record_dns_query(lab,d,source,name,'referral')
    zone,r=max(delegates,key=lambda item:len(item[0]));server=r['value']
    try:current=str(IPv4Address(server))
    except ValueError:
     current=d.dns_records.get(server)
     if not current:raise LabError('DNS delegation server address not found')
    continue
-  lab._packet_event('DNS',d.name,source,'NXDOMAIN '+name,False);raise LabError('Host Name Unresolved (NXDOMAIN)')
+  lab._packet_event('DNS',d.name,source,'NXDOMAIN '+name,False,headers=_service_headers(lab,source,ip,'dns',True))
+  _record_dns_query(lab,d,source,name,'nxdomain')
+  raise LabError('Host Name Unresolved (NXDOMAIN)')
  raise LabError('DNS recursion limit')
 
 def _write_service(lab,d,body):
@@ -105,6 +168,7 @@ def _write_service(lab,d,body):
  if name not in PORTS and name not in ('dhcp','telephony','iot'):raise LabError('unknown service')
  enabled=body.get('enabled',True)
  if not isinstance(enabled,bool):raise LabError('enabled must be boolean')
+ was_enabled = service(d,name).get('enabled',False)
  c=conf(d);s=deepcopy(service(d,name));s['enabled']=enabled
  for key in ('domain','community','write_community','secret','key','server_time','location','prefix','gateway','group','network'):
   if key in body:
@@ -122,6 +186,8 @@ def _write_service(lab,d,body):
  c['services'][name]=s
  if name=='http':d.http_enabled=enabled
  if name=='dns':d.dns_enabled=enabled
+ from .runtime import service_changed
+ service_changed(lab,d,name,was_enabled,enabled)
  return s
 
 def _account(d,body):
@@ -200,8 +266,9 @@ def clock_sync(lab,body):
  conf(lab._device(body['device']))['clock']={'utc':stamp,'master_time':lab.simulation['master_time'],'protocol':protocol,'server':server.name}
  return stamp
 
-def emit_log(lab,device,message):
+def emit_log(lab,device,message,*,evidence=None):
  c=conf(lab._device(device));record={'time':lab.simulation['master_time'],'hostname':c['hostname'],'message':str(message)}
+ if evidence is not None:record['evidence']=evidence
  c['logs'].append(record);c['logs']=c['logs'][-1000:]
  if c['syslog_host']:
   try:server,_=transit(lab,device,c['syslog_host'],'syslog')
@@ -251,7 +318,7 @@ def pdu_service(lab,p,network_ok):
  if not network_ok:return {'ok':False,'status':'Failed'}
  protocol=p['protocol'].lower();server,ip=endpoint(lab,p['destination_ip'])
  if protocol in PORTS:
-  enabled=service(server,protocol).get('enabled',False)
+  enabled=listening(server,protocol)
   return {'ok':enabled,'status':'Successful' if enabled else 'Failed','application_status':'service-enabled' if enabled else 'service-disabled',
    'message':protocol.upper()+' endpoint accepts transport requests' if enabled else protocol.upper()+' service is disabled'}
  return {'application_status':'transport-only'}
@@ -300,8 +367,14 @@ def apply(lab,body):
   if body.get('name') not in d.dhcp_pools:raise LabError('unknown DHCP pool')
   del d.dhcp_pools[body['name']];return
  if action=='http_page_delete':
-  if body.get('path') not in d.http_pages:raise LabError('unknown HTTP page')
-  del d.http_pages[body['path']];return
+  path=body.get('path')
+  lab._validate_http_path(path)
+  if path=='/index.html':path='/'
+  routes=d.config.get('http_file_routes',{})
+  if path not in d.http_pages and path not in routes:raise LabError('unknown HTTP page')
+  d.http_pages.pop(path,None)
+  routes.pop(path,None)
+  return
  if action=='aaa_client':
   protocol=body.get('protocol','radius')
   if protocol not in ('radius','tacacs'):raise LabError('invalid AAA protocol')
@@ -313,6 +386,9 @@ def apply(lab,body):
  if action=='mail_send':return mail(lab,body)
  if action=='mail_receive':return mail(lab,body,True)
  if action=='aaa_authenticate':return authenticate(lab,body)
+ if action=='remote_login':
+  from .authentication import remote_login
+  return remote_login(lab,body)
  if action=='clock_sync':return clock_sync(lab,body)
  if action=='snmp':return snmp(lab,body)
  if action=='logging':
@@ -334,7 +410,12 @@ def apply(lab,body):
  raise LabError('unsupported device service action')
 
 def schema():
- return {'protocols':PORTS,'actions':{
+ from .host_commands import HOST_RUNTIME_COMMANDS
+ return {'protocols':PORTS,
+         'host_runtime':{'action':'host_command','commands':list(HOST_RUNTIME_COMMANDS),
+                         'client_kinds':['pc','server'],'http_service_kind':'server',
+                         'network':'simulator','access_log_limit':64},
+         'actions':{
  'clientless_vpn':['enabled','bookmarks'],'clientless_login':['server','username','password'],'clientless_open':['token','name'],
  'modbus_send':['server','data'],'modbus_receive':[],
  'cip_identity':['identity'],'cip_object':['class_id','instance_id','data','delete'],'cip_request':['server','operation','class_id','instance_id','data'],
@@ -355,7 +436,7 @@ def schema():
  'host_firewall':['version','policy','protocol','source','destination','clear'],'historian_query':['server','username','password','source','tag'],
  'transfer':['server','protocol','operation','file','new_name','content','username','password'],
  'mail_send':['server','username','password','to','subject','text'],'mail_receive':['server','username','password'],
- 'aaa_authenticate':['server','protocol','secret','username','password'],'clock_sync':['server','protocol','key'],
+ 'aaa_authenticate':['server','protocol','secret','username','password'],'remote_login':['server','protocol','username','password'],'clock_sync':['server','protocol','key'],
  'snmp':['server','community','operation','oid','value'],'logging':['server'],'emit_log':['message'],
  'firewall_rule':['interface','match','value','source','sequence','delete'],'remote_cli':['server','protocol','username','password','command'],
  'wireless':['ssid','security','key','channel','radius_server','radius_secret','range_m'],

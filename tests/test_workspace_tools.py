@@ -76,6 +76,40 @@ class WorkspaceToolsTests(unittest.TestCase):
         for _ in range(2):self.action(action='template_instantiate',name='Group')
         self.assertEqual(len(self.lab.devices),7);self.assertEqual(len(self.lab.links),4);self.assertEqual(len(self.lab.clusters),6)
         self.load()
+
+    def test_imported_template_retains_service_settings_and_discards_live_runtime(self):
+        from netsim.device_config import action as configure
+
+        self.lab.add_device('pc', 'Client')
+        self.lab.add_device('server', 'Server')
+        self.lab.connect('Client', 'eth0', 'Server', 'eth0')
+        self.lab.set_ip('Client', 'eth0', '192.0.2.10/24')
+        self.lab.set_ip('Server', 'eth0', '192.0.2.20/24')
+        for operation in ('install', 'start'):
+            configure(self.lab, {'device': 'Server', 'action': 'runtime_package',
+                                 'package': 'ssh', 'operation': operation})
+        configure(self.lab, {'device': 'Server', 'action': 'local_user',
+                             'username': 'student', 'password': 'training-password'})
+        session = configure(self.lab, {'device': 'Client', 'action': 'runtime_session_open',
+                                        'server': 'Server', 'username': 'student', 'password': 'training-password'})
+        self.assertTrue(session['ok'])
+        group = self.lab.add_cluster('Endpoints', ['Client', 'Server'])
+        self.action(action='template_capture', name='Pair', kind='cluster', source=group)
+        supplied = deepcopy(self.lab.workspace_tools['templates']['Pair'])
+        raw_server = supplied['lab']['devices']['Server']
+        self.assertNotIn('runtime', raw_server)
+        raw_server['runtime'] = self.lab.to_dict()['devices']['Server']['runtime']
+
+        self.lab = NetworkLab()
+        self.action(action='template_import', name='Imported', template=supplied)
+        self.action(action='template_instantiate', name='Imported')
+        restored = self.load()
+        copy = restored.devices['Server_1']
+        self.assertIsNone(copy.runtime)
+        self.assertTrue(copy.config['app_packages']['ssh'])
+        self.assertTrue(copy.config['services']['ssh']['enabled'])
+        self.assertNotIn('runtime', restored.workspace_tools['templates']['Imported']['lab']['devices']['Server'])
+        self.assertIn('runtime', raw_server)
     def test_physical_template_preserves_subtree_shelves_and_images(self):
         self.lab.add_device('router','R1');self.lab.set_power('R1',False)
         self.lab.physical_shelf_add('closet0');self.lab.physical_mount_device('R1','shelf',0)

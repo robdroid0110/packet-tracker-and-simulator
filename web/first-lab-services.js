@@ -42,36 +42,135 @@ renderServices=function(d,body){
      };td.append(del);tr.append(td);table.append(tr);
    }
    section.append(table);
+   const queryLog=node('details');
+   queryLog.append(node('summary','DNS query log'));
+   const logContent=node('div');
+   queryLog.append(logContent);section.append(queryLog);
+   function showQueries(device){
+     logContent.replaceChildren();
+     const entries=device?.config?.dns_query_log||[];
+     if(!entries.length){logContent.append(node('p','No queries have reached this enabled service.'));return}
+     const table=node('table');table.className='compact-table';
+     const head=node('thead'),columns=node('tr'),rows=node('tbody');
+     for(const title of ['Client','Name','Outcome','Packet sequence']){
+       const cell=node('th',title);cell.scope='col';columns.append(cell);
+     }
+     head.append(columns);table.append(head,rows);
+     for(const entry of [...entries].reverse()){
+       const line=node('tr');
+       for(const field of ['client','name','outcome','packet_sequence'])
+         line.append(node('td',String(entry[field]??'—')));
+       rows.append(line);
+     }
+     logContent.append(table);
+   }
+   showQueries(d);
+   const refresh=node('button','Refresh query log');queryLog.append(refresh);
+   refresh.onclick=async()=>{
+     refresh.disabled=true;
+     try{
+       const response=await fetch('/api/state',{cache:'no-store'});
+       if(!response.ok)throw Error('Unable to refresh DNS query log');
+       const fresh=await response.json();
+       if(!fresh.devices?.[d.name])throw Error('Server is no longer in the lab');
+       showQueries(fresh.devices[d.name]);
+     }catch(error){status(error.message)}
+     finally{refresh.disabled=false}
+   };
    add.onclick=async()=>{
      if(!name.value.trim()||!address.value.trim())return status('Domain name and IP required');
      const r=await command('dns-add '+selected+' '+name.value.trim()+' '+address.value.trim(),false);
      if(r.ok)renderDialog();else status(r.output);
    };
  }else{
-   const sel=node('select');
-   const files=Object.keys(d.http_pages||{'/':''});
-   for(const file of files){const op=node('option',file==='/'?'index.html':file);op.value=file;sel.append(op)}
-   const row=node('div');row.className='pt-form-row';row.append(node('label','File'),sel);section.append(row);
+   const sel=node('select');sel.setAttribute('aria-label','HTTP page path');
+   const pages=Object.keys(d.http_pages||{'/':''});
+   const bindings=d.config?.http_file_routes||{};
+   for(const path of new Set([...pages,...Object.keys(bindings)])){
+     const label=path==='/'?'index.html':path;
+     const op=node('option',bindings[path]?label+' ('+bindings[path]+')':label);
+     op.value=path;sel.append(op);
+   }
+   const row=node('div');row.className='pt-form-row';row.append(node('label','Page'),sel);section.append(row);
    const editor=node('textarea');editor.id='ptHtmlEditor';editor.spellcheck=false;
-   sel.onchange=()=>{editor.value=d.http_pages?.[sel.value]||''};sel.onchange();
-   section.append(node('label','HTML Content'),editor);
+   const bindingNote=node('p');
+   sel.onchange=()=>{
+     const current=state.devices[d.name]||d;
+     const file=bindings[sel.value];
+     editor.value=file?current.config?.files?.[file]??'':current.http_pages?.[sel.value]??'';
+     bindingNote.textContent=file?'Published from '+file+'. Saving updates the server file.':'';
+     bindingNote.hidden=!file;
+   };sel.onchange();
+   section.append(bindingNote,node('label','HTML Content'),editor);
    const save=node('button','Save');section.append(save);
    section.append(node('p','Page is only served inside the simulated network; there is no real HTTP listener.'));
+   const accessLog=node('details');
+   accessLog.append(node('summary','HTTP access log'));
+   const logContent=node('div');
+   accessLog.append(logContent);section.append(accessLog);
+   function showLog(device){
+     logContent.replaceChildren();
+     const entries=device?.config?.http_access_log||[];
+     if(!entries.length){logContent.append(node('p','No requests have reached this service.'));return}
+     const table=node('table');table.className='compact-table';
+     const heading=node('thead'),columns=node('tr'),rows=node('tbody');
+     for(const title of ['Client','Method','Path','Status','Packet sequence']){
+       const cell=node('th',title);cell.scope='col';columns.append(cell);
+     }
+     heading.append(columns);table.append(heading,rows);
+     for(const entry of [...entries].reverse()){
+       const line=node('tr');
+       for(const field of ['client','method','path','status','packet_sequence']){
+         line.append(node('td',String(entry[field]??'—')));
+       }
+       rows.append(line);
+     }
+     logContent.append(table);
+   }
+   showLog(d);
+   const refreshLog=node('button','Refresh access log');
+   accessLog.append(refreshLog);
+   refreshLog.onclick=async()=>{
+     refreshLog.disabled=true;
+     try{
+       const response=await fetch('/api/state',{cache:'no-store'});
+       if(!response.ok)throw Error('Unable to refresh access log');
+       const fresh=await response.json();
+       if(!fresh.devices?.[d.name])throw Error('Server is no longer in the lab');
+       showLog(fresh.devices[d.name]);
+     }catch(error){status(error.message)}
+     finally{refreshLog.disabled=false}
+   };
    save.onclick=async()=>{
-     const result=await fetch('/api/http-page',{method:'POST',headers:{'content-type':'application/json'},
-       body:JSON.stringify({server:selected,path:sel.value,html:editor.value})});
+     const path=sel.value,file=bindings[path];
+     const endpoint=file?'/api/device-config/action':'/api/http-page';
+     const payload=file?{device:d.name,action:'file_write',file,content:editor.value}
+                       :{server:d.name,path,html:editor.value};
+     const result=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json'},
+       body:JSON.stringify(payload)});
      const data=await result.json();
-     if(!data.ok)return status(data.error||'Unable to save');
-     state=data.state;status('Saved '+sel.value+' on '+selected);
+     if(!data.ok)return status(data.error||data.output||'Unable to save');
+     state=data.state;status('Saved '+(file||path)+' on '+d.name);
    };
  }
 };
+function webFailure(response,fallback='Request failed'){
+ const reason=response.reason;
+ return [response.error||fallback,reason?.code,reason?.device,reason?.interface]
+   .filter(Boolean).join(' · ');
+}
+
 document.addEventListener('packettracker:packet-step',e=>{
  for(const [name,pending] of Object.entries(history)){
    if(!pending.pending)continue;
    if(pending.job){
     const p=state.simulation?.pdus?.[pending.job];if(!p?.result)continue;
-    const response=p.result.output||{};pending.pending=false;pending.html=response.html||'<p>'+esc(p.result.message||'Request completed')+'</p>';pending.status=p.status+' · '+(response.status||'');
+    const response=p.result.output||{};
+    const message=response.status?'HTTP '+response.status
+      :p.result.ok?'Request completed':webFailure(response,p.result.message);
+    pending.pending=false;
+    pending.html=response.html||'<p>'+esc(message)+'</p>';
+    pending.status=p.status+' · '+message;
    }else{
     if(e.detail.seq<pending.completeSeq)continue;
     pending.pending=false;pending.status=pending.finalStatus;
@@ -109,7 +208,7 @@ renderDesktopTool=function(d,body){
        body:JSON.stringify({source:who,url})});
      const data=await response.json();
      if(data.state){state=data.state;renderTopology();renderEvents()}
-     if(!data.ok && response.status!==200)throw new Error(data.error||'Request failed');
+     if(!data.ok && response.status!==200)throw new Error(webFailure(data));
      if(data.pending){history[who]={url,status:'Waiting for captured HTTP request…',html:'',pending:true,job:data.job};st.textContent=history[who].status;frame.srcdoc=sandbox('<p>Waiting for network events. Use Capture / Forward.</p>');return}
      if(data.management){
       const manage=node('button','Manage Device');manage.type='button';manage.onclick=async()=>{

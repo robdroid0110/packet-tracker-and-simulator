@@ -1,0 +1,42 @@
+.cyber-range-dialog{width:min(740px,90vw);max-height:85vh;overflow:auto;padding:22px;border:1px solid #73879b;border-radius:8px;background:#f5f7fa;color:#182532;font:14px system-ui,sans-serif;box-shadow:0 12px 40px #0004}.cyber-range-dialog::backdrop{background:#10203088}.cyber-range-dialog h2{margin-top:0}.cyber-range-dialog label{display:inline-flex;align-items:center;gap:6px;margin:6px 12px 12px 0}.cyber-range-dialog input{width:50px}.cyber-range-dialog button,.cyber-range-dialog select,.cyber-range-dialog input{font:inherit;padding:5px}.cyber-range-dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#e5ebf1;padding:12px}.cyber-range-dialog .cyber-close{float:right}.pt-device-only #cyberRangeBtn,.pt-device-only #defensiveSocBtn,.pt-device-only #incidentCasesBtn,.pt-device-only #exerciseRunnerBtn,.pt-device-only #enterpriseTrainingBtn{display:none}
+#exerciseInputs label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}#exerciseInputs select{max-width:65%}#exerciseNote{display:block;width:100%;box-sizing:border-box;margin:6px 0 10px;font:inherit}
+#incidentNoteText{display:block;width:100%;box-sizing:border-box;margin:6px 0 10px;font:inherit}
+.defensive-soc-dialog{width:min(1000px,92vw)}.soc-table-wrap{overflow:auto;max-height:45vh}.soc-table-wrap table{width:100%;border-collapse:collapse;font-size:12px}.soc-table-wrap th,.soc-table-wrap td{padding:7px;text-align:left;border-bottom:1px solid #ccd5df;overflow-wrap:anywhere}.soc-table-wrap th{position:sticky;top:0;background:#e5ebf1}
+
+#enterpriseInputs label{display:flex;align-items:center;gap:8px;margin:6px 0}#enterpriseInputs select{max-width:75%;min-width:0}#enterpriseNoteText{display:block;width:100%;box-sizing:border-box;margin:6px 0 12px;font:inherit}
+
+#enterpriseHistoryGroups details{margin:8px 0;padding:8px;border:1px solid #ccd5df}#enterpriseHistoryGroups summary{cursor:pointer}#enterpriseHistoryLimit{width:55px}
+
+#resilienceNote{display:block;width:100%;box-sizing:border-box;margin:6px 0 12px;font:inherit}
+
+.ai-connect-dialog textarea{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:8px;font:13px monospace;resize:vertical}.ai-connect-dialog input[type=checkbox]{width:auto}.ai-connect-dialog button{margin:3px}.pt-device-only #aiConnectBtn{display:none}
+
+.pt-device-only #investigationBtn{display:none}
+.investigation-dialog{box-sizing:border-box;width:min(1080px,94vw);max-height:90vh}
+.investigation-dialog [hidden]{display:none!important}
+.investigation-dialog button[aria-pressed=true]{background:#16466a;color:#fff;border:1px solid #143d58}
+.investigation-dialog :focus-visible{outline:2px solid #067295;outline-offset:2px}
+.investigation-dialog details{margin:10px 0}
+.investigation-dialog summary{cursor:pointer}
+.investigation-dialog .inv-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:9px 0}
+.investigation-dialog .soc-table-wrap{max-height:31vh;margin:8px 0}
+.investigation-dialog caption{text-align:left;font-weight:700;padding:6px 7px}
+.investigation-dialog input{width:auto;min-width:0;max-width:100%}
+.investigation-dialog select{max-width:100%}
+.investigation-dialog label{min-width:0;max-width:100%;flex-wrap:wrap}
+.investigation-dialog canvas{display:block;width:100%;height:auto;background:#fff;border:1px solid #ccd5df}
+.investigation-dialog #invBrief{white-space:pre-line}
+.investigation-dialog .inv-report-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:5px;margin-top:10px}
+.investigation-dialog .inv-report-form label{display:flex;align-items:flex-start;flex-direction:column;margin:3px}
+.investigation-dialog .inv-report-form textarea{width:100%;min-height:85px;box-sizing:border-box;font:inherit}
+.investigation-dialog .inv-report-form button{align-self:end}
+.investigation-dialog .inv-authoring{margin:12px 0;padding:8px;border:1px solid #ccd5df}
+.investigation-dialog .inv-authoring label{display:flex;gap:4px;align-items:center;margin:5px 0}
+.investigation-dialog .inv-authoring textarea{display:block;width:100%;box-sizing:border-box;font:inherit}
+.investigation-dialog .inv-authoring fieldset{margin:8px 0;min-width:0;border:1px solid #ccd5df}
+.investigation-dialog .inv-draft-list>div>details{margin:5px 0;padding:5px 8px;border-left:2px solid #ccd5df}
+.investigation-dialog .inv-draft-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:2px 10px}
+.investigation-dialog .inv-draft-fields>div{display:contents}
+.investigation-dialog .inv-draft-fields label{align-content:start}
+.investigation-dialog .inv-hint-text{white-space:pre-line}
+.investigation-dialog .inv-intent-results :is(th,td):is(:first-child,:last-child){white-space:nowrap}

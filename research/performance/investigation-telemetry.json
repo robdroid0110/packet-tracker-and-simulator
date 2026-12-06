@@ -1,0 +1,28 @@
+{
+  "collector": "otelcol-contrib version 0.148.0",
+  "routing": {
+    "records": 87,
+    "forward_ms": 95.88,
+    "archive_score": 100,
+    "failed_observation": 43,
+    "last_packet": 367,
+    "reason": "next_hop_missing"
+  },
+  "retention": {
+    "snapshot_records": 512,
+    "snapshot_pages": 4,
+    "snapshot_ms": 117.53,
+    "resume_records": 18,
+    "resume_ms": 90.49,
+    "api_page_median_ms": 2.0,
+    "gap": {
+      "first_id": 1,
+      "last_id": 172
+    },
+    "through": 684,
+    "resumed_through": 702
+  },
+  "collector_file_bytes": 708120,
+  "simulator_peak_rss_mib": 40.84,
+  "collector_peak_rss_mib": 177.11
+}
