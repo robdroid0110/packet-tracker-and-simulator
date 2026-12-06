@@ -13,9 +13,11 @@ This is an interoperability prototype, not a replacement for Packet Tracer's com
 - Display semantic link status in the desktop topology: green = up/forwarding, amber = STP blocked/discarding, red = down, black = console. Cable patterns distinguish copper/fibre/serial/crossover where supported.
 - Experimental PKT network export via a desktop button. The codec output is self-consistent and can be decoded by our importer, but vendor compatibility is NOT established.
 
-## Private-file interoperability verification
+## Findings from the locally supplied CCNA Mega Lab activity
 
-A third-party, user-authorized activity file was examined locally to validate encrypted container decoding, nonstandard XML recovery, the current working network, instructions, and supported-field checks. The source file, embedded media, instructor answer data, activity title and other identifying details are not redistributed or documented here. Synthetic tests are used in this repository instead.
+The user's PKA uses Packet Tracer 9.0 and contains three 31-device / 41-link network snapshots (current, initial reference, answer reference), 10 instruction pages, and a comparison tree with 42,368 nodes. Three malformed legacy attribute tokens required XML recovery. The importer preserved 31 devices and 41 links. The independent checker supports 336 fields; 78 matched on import. This is not a Packet Tracer completion percentage.
+
+The original teacher activity, its binary media and decrypted instructor/answer data were inspected only on the authorised local machine. They are not committed, embedded as fixtures, or uploaded by this work.
 
 ## Known limitations
 
@@ -29,21 +31,12 @@ These are distinct large subsystems. Import success is not evidence of full simu
 
 ## Verified desktop functionality
 
-The desktop is PyQt6/QWebEngine, not the browser-only test harness. Using an isolated state file outside the Git repository, native desktop testing loaded a private activity, displayed its instruction pages, marked and unmarked review progress, rendered state-derived link symbols, resized into a narrow split-screen layout, and saved an experimental PKT container. The container passed internal decode/import; official Packet Tracer acceptance remains unproven.
+The desktop is PyQt6/QWebEngine, not the browser-only test harness. Using an isolated state file outside the Git repository, native desktop testing successfully loaded the 31-device activity, displayed all ten instruction pages in a learning window, marked and unmarked review progress, rendered 82 per-port status symbols, resized into a narrow split-screen layout, and saved an experimental PKT container. The container passed internal decode/import; official Packet Tracer acceptance remains unproven.
 
 The repository's test_activity_interoperability.py uses original synthetic fixtures, with no proprietary lesson data. A private file can optionally be tested locally by setting PTS_TEST_PKA to its path.
 
 For safety, import the source PKA into a separate simulator instance. Never overwrite the original activity.
 
-## Native desktop file-picker acceptance (private opt-in)
+### Independent activity window
 
-To validate a legally obtained activity without committing its contents, run an isolated desktop server with an empty state file outside the repository:
-
-```sh
-python3 desktop.py --server --port 8769 --state /tmp/pts-private-test.json
-# In another terminal, select an activity you are authorized to use:
-PTS_TEST_PKA=/path/to/your/private/activity.pka PTS_TEST_BASE=http://127.0.0.1:8769 \
-  python3 tools/check_native_pka_file_picker.py
-```
-
-The Qt WebEngine test uses a native mouse event and file chooser, confirms import, instruction pages and status markers, and leaves source content outside the Git repository. Never commit the activity file or generated converted JSON.
+The Activity toolbar opens a separate, non-modal desktop window using the same local simulator. It can be moved, resized, minimised and closed independently. Reopening restores the selected section and scroll position in the same local origin/profile; review progress is stored in the native lab. **Check results** reports supported field matches, mismatches and unavailable checks against the current configuration, not official vendor grading. The window refreshes current progress and rejects actions carrying an obsolete activity definition ID. Native Qt acceptance uses the real desktop launcher; the private supplied Mega Lab and original synthetic activity were tested without altering the source PKA. Physical multi-monitor placement depends on the window manager and has not been directly tested.

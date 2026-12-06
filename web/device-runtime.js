@@ -187,10 +187,51 @@
       const run = element('button', 'Run isolated HTTP check');
       form.append(run);
       options.append(form);
+      const jobStatus = element('p', 'Execution provider idle');
+      const refresh = button('Refresh execution status', () => refreshJob());
+      let activeId = null, pending = false, generation = 0;
+      const cancel = button('Cancel displayed execution job', async () => {
+        const id = activeId;
+        if (!id) return;
+        cancel.disabled = true;
+        try {
+          await request(linuxPath + '/cancel', {job_id: id});
+          jobStatus.textContent = 'Cancellation requested · ' + id.slice(0, 8);
+        } catch (error) {
+          jobStatus.textContent = error.message;
+        } finally {
+          await refreshJob();
+        }
+      });
+      cancel.disabled = true;
+      options.append(jobStatus, refresh, cancel);
+      async function refreshJob() {
+        const sequence = ++generation;
+        try {
+          const state = await request(linuxPath);
+          if (sequence !== generation || !jobStatus.isConnected) return;
+          const active = state.lifecycle?.active;
+          activeId = active?.id || null;
+          cancel.disabled = !activeId || active.phase === 'cancelling';
+          jobStatus.textContent = active ? 'Execution ' + active.phase + ' · ' + active.id.slice(0, 8) :
+            'Execution provider idle' + (state.lifecycle?.last ? ' · Last job: ' + state.lifecycle.last.outcome : '');
+        } catch (error) {
+          if (sequence !== generation) return;
+          activeId = null;
+          cancel.disabled = true;
+          jobStatus.textContent = error.message;
+        }
+      }
+      refreshJob();
       form.addEventListener('submit', async event => {
         event.preventDefault();
         if (run.disabled) return;
         run.disabled = true;
+        pending = true;
+        const poll = setInterval(() => {
+          if (!pending || !section.isConnected) clearInterval(poll);
+          else refreshJob();
+        }, 200);
         result.replaceChildren();
         feedback.textContent = 'Checking the modeled path and isolated service…';
         try {
@@ -208,7 +249,10 @@
         } catch (error) {
           feedback.textContent = error.message;
         } finally {
+          pending = false;
+          clearInterval(poll);
           run.disabled = false;
+          await refreshJob();
         }
       });
     }

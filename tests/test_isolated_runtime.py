@@ -115,12 +115,14 @@ def _wait_for(predicate, timeout=5):
 
 
 def _descendants(pid):
-    children = Path(f"/proc/{pid}/task/{pid}/children")
-    try:
-        ids = [int(child) for child in children.read_text().split()]
-    except FileNotFoundError:
-        return []
-    return ids + [nested for child in ids for nested in _descendants(child)]
+    # HTTP workers are spawned by request threads, not the main thread.
+    ids = set()
+    for children in Path(f"/proc/{pid}/task").glob("*/children"):
+        try:
+            ids.update(int(child) for child in children.read_text().split())
+        except FileNotFoundError:
+            continue
+    return list(ids) + [nested for child in ids for nested in _descendants(child)]
 
 
 def _running(pid):
@@ -227,6 +229,57 @@ class LiveRuntimeTests(unittest.TestCase):
                     process.wait(timeout=3)
                 _wait_for(lambda: not any(_running(pid) for pid in descendants), timeout=3)
 
+    def test_cancel_active_worker_and_reuse_slot(self):
+        with TemporaryDirectory(prefix="pt-runtime-cancel-") as temporary:
+            folder = Path(temporary)
+            marker, stub = folder / "capture-started", folder / "tcpdump"
+            stub.write_text(f"#!{sys.executable}\nfrom pathlib import Path\nfrom time import sleep\n"
+                            f"Path({str(marker)!r}).touch()\nsleep(20)\n")
+            stub.chmod(0o700)
+            with patch.dict(os.environ, {"PATH": str(folder) + os.pathsep + os.environ["PATH"]}):
+                with self.engine(folder) as (url, state), ThreadPoolExecutor(max_workers=1) as pool:
+                    before = state.read_bytes()
+                    probe = "/api/linux-runtime/probe"
+                    cancel = "/api/linux-runtime/cancel"
+                    request = pool.submit(self.request, url, probe, PAYLOAD)
+                    try:
+                        _wait_for(marker.exists)
+                        pid = json.loads((folder / "ready.json").read_text())["pid"]
+                        descendants = _descendants(pid)
+                        self.assertGreaterEqual(len(descendants), 4)
+                        _, info = self.request(url, "/api/linux-runtime")
+                        active = info["lifecycle"]["active"]
+                        self.assertEqual(active["phase"], "running")
+                        self.assertTrue(info["busy"])
+                        job = active["id"]
+                        self.assertEqual(self.request(url, cancel, {"job_id": job}, {"Host": "test.invalid"})[0], 403)
+                        self.assertEqual(self.request(url, cancel, {"job_id": job}, {"Origin": "http://test.invalid"})[0], 403)
+                        self.assertEqual(self.request(url, cancel, {"job_id": "0"*32})[0], 409)
+                        self.assertEqual(self.request(url, cancel, {"job_id": job, "extra": True})[0], 400)
+                        self.assertEqual(self.request(url, probe, PAYLOAD)[0], 409)
+                        self.assertEqual(self.request(url, cancel, {"job_id": job})[0], 200)
+                        status, result = request.result(timeout=5)
+                        self.assertEqual(status, 409, result)
+                        self.assertIn("cancelled", result["error"])
+                        _wait_for(lambda: not any(_running(pid) for pid in descendants), timeout=3)
+                        _, info = self.request(url, "/api/linux-runtime")
+                        self.assertFalse(info["busy"])
+                        self.assertIsNone(info["lifecycle"]["active"])
+                        self.assertEqual(info["lifecycle"]["last"]["outcome"], "cancelled")
+                        self.assertEqual(info["lifecycle"]["last"]["id"], job)
+                        self.assertEqual(self.request(url, cancel, {"job_id": job})[0], 409)
+                        stub.unlink()
+                        status, result = self.request(url, probe, PAYLOAD)
+                        self.assertEqual(status, 200, result)
+                        self.assertNotEqual(result["job_id"], job)
+                        self.assertEqual(result["wire"]["status"], 200)
+                        self.assertEqual(state.read_bytes(), before)
+                    finally:
+                        if not request.done():
+                            _, info = self.request(url, "/api/linux-runtime")
+                            if info["lifecycle"]["active"]:
+                                self.request(url, cancel, {"job_id": info["lifecycle"]["active"]["id"]})
+
     def test_agent_opt_in_and_real_probe(self):
         if not (ROOT / "tools" / "packet_tracker_mcp.py").is_file():
             self.skipTest("the optional local MCP adapter is absent")
@@ -247,11 +300,16 @@ class LiveRuntimeTests(unittest.TestCase):
                     names = {tool.name for tool in (await client.list_tools()).tools}
                     self.assertIn("packet_tracker_linux_runtime", names)
                     self.assertEqual("packet_tracker_isolated_http" in names, writable)
+                    self.assertEqual("packet_tracker_cancel_execution" in names, writable)
                     if writable:
                         reply = (await client.call_tool("packet_tracker_isolated_http", PAYLOAD)).model_dump(by_alias=True)
                         self.assertFalse(reply.get("isError"), reply)
                         proof = reply.get("structuredContent") or json.loads(reply["content"][0]["text"])
                         self.assertEqual(proof["wire"]["status"], 200)
+                        result = (await client.call_tool("packet_tracker_cancel_execution", {"job_id": proof["job_id"]})).model_dump(by_alias=True)
+                        payload = result.get("structuredContent") or json.loads(result["content"][0]["text"])
+                        self.assertEqual(payload["status"], 409)
+                        self.assertFalse(payload["ok"])
 
         with TemporaryDirectory(prefix="pt-runtime-agent-") as folder, self.engine(Path(folder)) as (url, _):
             asyncio.run(exercise(int(url.rsplit(":", 1)[1])))

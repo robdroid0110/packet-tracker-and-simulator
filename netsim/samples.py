@@ -178,7 +178,7 @@ def catalog(language='eng'):
  for ident,data in SAMPLES.items():
   translation=packs[language]['translations'].get(ident,data) if language!='eng' else data
   samples.append({'id':ident,'category':data['category'],'title':translation['title'],'instructions':translation['instructions'],'checks':deepcopy(data['checks'])})
- return {'ok':True,'language':language,'languages':[{'id':'eng','name':'English'}]+[{'id':p['id'],'name':p['name']} for p in packs.values()],'samples':samples,'format':'Native Packet Tracker and Simulator JSON examples; vendor PKT and PKA import is partial (see File import); PKZ is unsupported'}
+ return {'ok':True,'language':language,'languages':[{'id':'eng','name':'English'}]+[{'id':p['id'],'name':p['name']} for p in packs.values()],'samples':samples,'format':'Native Packet Tracker and Simulator JSON examples; vendor PKT import is partial (see File import); PKA/PKZ are unsupported'}
 
 def load(lab,ident):
  if ident not in SAMPLES:raise LabError('unknown sample')

@@ -78,6 +78,39 @@ The three-node comparison used the same synthetic client, gateway and HTTP serve
 
 The working-tree sample took 1.61 seconds wall time, including the bounded denied request. The gateway worker peaked at 24.75 MiB RSS. The comparison covers one routed IPv4/TCP rule and its reversal. Broader ACL semantics, routing protocol convergence, Batfish validation and live hybrid links remain open. Run `python3 tools/compare_namespace_policy.py` on Linux with user namespaces, `ip`, `nsenter` and `nft`. [Probe](../tools/compare_namespace_policy.py) · [Measured result](performance/namespace-policy-comparison.json)
 
+### Independent bidirectional forwarding (2026-12-06)
+
+The optional Batfish harness exported eight isolated static IPv4/Ethernet snapshots of the 47-device, 48-link synthetic enterprise. Batfish 2026.08.27.3685 and pybatfish 2026.9.17.3748 parsed all 47 nodes per snapshot with no reported initialization issues. Of 21 explicitly selected TCP flow comparisons, 19 agreed, two were inconclusive and zero disagreed. In both stale-next-hop scenarios the selected next hop and routed prefix agree, but Batfish returns `INSUFFICIENT_INFO`; this is not independent proof of delivery failure.
+
+| Scenario | Forward leg | Return leg | Comparison |
+| --- | --- | --- | --- |
+| Baseline partner flow | Accepted | Accepted | Agreed |
+| Stale forward next hop | Insufficient information | Not attempted | Inconclusive |
+| Alternate forward uplink | Accepted | Accepted | Agreed |
+| Return-only ACL denial | Accepted | Denied out at EDGE-FW | Agreed |
+| Stale return next hop | Accepted | Insufficient information | Inconclusive |
+| Alternate return uplink | Accepted | Accepted via alternate next hop | Agreed |
+
+Every reported trace row now requires the appropriate forward and reply evidence, exact modeled routed nodes, and matching ACL name, direction and device on a denial. Static partner route next hops must match per trace rather than in the union of traces. Empty, contradictory or potentially truncated evidence cannot count as agreement. Source-selection failures are outside this contract. This is a selected-flow static comparison, not exhaustive symbolic equivalence or a dynamic protocol convergence test.
+
+The analyzer ran in a private PID/network namespace using a 768 MiB Java heap cap, two active processors, no external network interfaces, and a temporary directory. Final wall time was 16.53 s, with 992.09 MiB peak analyzer RSS (not total system memory). Exit 3 denotes inconclusive checks; exit 1 denotes disagreements. The analyzer is optional and has no idle cost in the simulator.
+
+The separate three-node Linux kernel test independently reproduced forward and return-only policy denial, stale static next hop, link outage and recovery. Return TCP source-port 80 denial incremented the isolated nftables counter; the reverse route lookup selected 192.0.2.99, and the client timed out. Both repairs returned HTTP 200. Full Linux comparison time was 3.63 s. This is a private veth experiment, not packet transmission through the simulated topology. No root host permission or external network was required.
+
+[Batfish harness](../tools/compare_batfish.py) · [Linux harness](../tools/compare_namespace_policy.py) · [Batfish evidence](performance/batfish-bidirectional.json) · [Linux evidence](performance/namespace-bidirectional.json)
+
+Use a separately obtained compatible Batfish JAR, question templates, Java 21 and pybatfish in an isolated Python environment:
+
+```sh
+python tools/compare_batfish.py --assets /path/to/batfish-assets --java /path/to/java21/bin/java --report /path/to/new-report.json
+python tools/compare_namespace_policy.py
+python -m unittest discover -s tests -p test_independent_comparison.py -v
+```
+
 GNS3 documents built-in simulation, container nodes, and QEMU guests with different capabilities. Its controller/compute split is a useful orchestration reference. EVE-NG documents KVM, image templates and browser-accessible labs with edition-specific licensing. Packet Tracer's documented activity model and visible simulation steps are useful workflow references. Study these behaviors while using Packet Tracker's existing interface and original assets. Software licenses and guest-image entitlements are separate. Review the exact release and image terms before distribution, and prefer standard protocols, files, or separate worker processes when integrating third-party applications. [GNS3 emulators](https://docs.gns3.com/docs/emulators/which-emulators-should-i-use) · [EVE-NG licensing](https://www.eve-ng.net/index.php/documentation/license/) · [Cisco Activity Wizard](https://tutorials.ptnetacad.net/help/default/activityWizard.htm)
 
 Zabbix 7 and later use AGPLv3, while GNS3 server source identifies GPLv3-or-later and Suricata distributes GPLv2 license text. Use their documented integration surfaces from independent Packet Tracker adapters. For any redistribution, check the obligations of the exact packages and bundled dependencies. Batfish's Apache-2.0 code is a candidate for reuse with its required notices. [Zabbix licenses](https://www.zabbix.com/license) · [GNS3 server licensing](https://github.com/GNS3/gns3-server/blob/master/setup.py) · [Suricata license](https://github.com/OISF/suricata/blob/main/COPYING) · [Batfish license](https://github.com/batfish/batfish#license-and-dependencies)
+
+### Shared execution-provider lifecycle
+
+The Linux HTTP fixture now uses a reusable single-job lifecycle in `netsim/execution_provider.py`. Admission, exact-ID cancellation, bounded terminal metadata and shutdown are separated from the provider-specific namespace and resource controls. Local HTTP, the device runtime UI and opt-in writable MCP use the same cancellation operation. Real cancellation and process teardown, stale-ID rejection, retry and unchanged lab state were verified. Chromium and native Qt also exercised the workflow. This is not a general-purpose VM/container manager or a multi-user access-control boundary. See [provider lifecycle and limitations](../ISOLATED_RUNTIME.md#execution-lifecycle).

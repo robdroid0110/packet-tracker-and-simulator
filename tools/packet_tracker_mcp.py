@@ -195,6 +195,11 @@ class Simulator:
             raise ValueError("an isolated HTTP check requires --linux-runtime and --write")
         return self._request(LINUX_RUNTIME_PATH + "/probe", {"source": source, "target": target, "address": address})
 
+    def linux_runtime_cancel(self, job_id):
+        if not self.linux_runtime or not self.writable:
+            raise ValueError("cancellation requires --linux-runtime and --write")
+        return self._request(LINUX_RUNTIME_PATH + "/cancel", {"job_id": job_id})
+
     def _investigation_access(self, write=False):
         if not self.investigations or write and not self.writable:
             raise ValueError("investigations require --investigations, and mutations require --write")
@@ -240,6 +245,10 @@ def create_server(sim, **options):
             def packet_tracker_isolated_http(source: str, target: str, address: str) -> dict:
                 """Check a modeled path and run one bounded HTTP health request over a temporary private Linux link."""
                 return sim.linux_runtime_probe(source, target, address)
+            @mcp.tool(annotations=write)
+            def packet_tracker_cancel_execution(job_id: str) -> dict:
+                """Cancel the current local isolated execution job by its exact ID."""
+                return sim.linux_runtime_cancel(job_id)
     if sim.investigations:
         @mcp.tool(annotations=read)
         def packet_tracker_device_runtime(device: str) -> dict:

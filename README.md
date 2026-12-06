@@ -22,6 +22,10 @@ Current modeled capabilities include:
 
 Protocol implementations are intentionally simplified; supported behavior varies by device. Not every catalog entry has a complete simulation model. See the [feature coverage](HELP_COVERAGE.md), [device reference](OPERATING_MODES_DEVICES_REFERENCE.md) and [connectivity API](CONNECTIVITY_VERIFICATION.md).
 
+### Desktop workspace
+
+The desktop opens a new blank workspace on each normal launch, preserving previous projects in independent recovery sessions. The neutral black, white and grey interface keeps original canvas and network-status colours. Learning activities open in a movable, resizable, non-modal window with section navigation and supported-field results; the main topology stays interactive. Linux Qt and packaged activity workflows have been tested. Physical multi-monitor placement and native Windows verification remain pending.
+
 ## Network simulation without login
 
 The core simulator runs locally without an application account, cloud subscription or built-in analytics. Lab configurations, packet events and investigation progress stay on the machine unless the user exports them or connects an external service.
@@ -62,6 +66,8 @@ This is a defensive training environment, not a general-purpose exploitation pla
 ## Lightweight device runtime and real Linux HTTP checks
 
 Modeled device processes, listeners, authenticated SSH/Telnet sessions and endpoint activity can be inspected in the Runtime tab. The optional Linux HTTP provider checks the simulator's TCP forward and return paths and listener before executing one real HTTP health request over a temporary private veth pair. It returns genuine Ethernet capture for analysis in Wireshark/TShark.
+
+The shared execution lifecycle exposes local job status and exact-ID cancellation through the Runtime panel, API and opt-in writable MCP. Independent static Batfish comparison parsed eight 47-device snapshots: 19 of 21 selected TCP flows agreed, two stale-next-hop checks were inconclusive, and none disagreed. An isolated Linux kernel experiment independently reproduced forward and return failures and recovery. See [integration evidence](research/ENTERPRISE_INTEGRATIONS.md).
 
 The isolated HTTP fixture is not a general container or VM runtime, nor does it transmit real Ethernet frames through the simulated routers. Linux namespace prerequisites and explicit opt-in apply. [Isolated runtime guide](ISOLATED_RUNTIME.md).
 
@@ -116,7 +122,7 @@ Source availability does not imply that a current verified binary exists for eve
 
 ## Verification, performance and development
 
-The December 2026 publication checkout passed 548 tests (546 passed, 2 skipped), including the optional Linux runtime and a supplied CCNA activity. Earlier development verification covered native Linux Qt and Chromium investigation verification, and local MCP stdio tests. A connected 1,000-device topology was reopened in a measured benchmark with a fixed 24-operation workload, not 1,000 simultaneously active endpoints. See [enterprise performance methods and results](research/ENTERPRISE_PERFORMANCE.md) and [integration scope](research/ENTERPRISE_INTEGRATIONS.md).
+The latest December 2026 development checkpoint passed 566 tests (564 passed, 2 skipped), including the optional Linux runtime and a supplied CCNA activity. Earlier development verification covered native Linux Qt and Chromium investigation verification, and local MCP stdio tests. A connected 1,000-device topology was reopened in a measured benchmark with a fixed 24-operation workload, not 1,000 simultaneously active endpoints. See [enterprise performance methods and results](research/ENTERPRISE_PERFORMANCE.md) and [integration scope](research/ENTERPRISE_INTEGRATIONS.md).
 
 Run the standard regression suite from the repository root:
 

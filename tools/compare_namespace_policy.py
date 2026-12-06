@@ -119,6 +119,26 @@ def linux_availability(fetch):
             "link_restored": json.loads(run(*fetch))}
 
 
+def linux_reply_checks(fetch):
+    # Same private three-node topology; restrict only the response direction.
+    run("nft", "-f", "-", text_input=f"""
+        add rule ip packet_tracker forward ip saddr {TARGET} ip daddr {SOURCE} tcp sport {PORT} counter drop
+    """)
+    denied = json.loads(run(*fetch))
+    expressions = json.loads(run("nft", "-j", "list", "chain", "ip", "packet_tracker", "forward"))
+    drops = sum(expr["counter"]["packets"] for item in expressions["nftables"] if "rule" in item
+                for expr in item["rule"]["expr"] if "counter" in expr)
+    run("nft", "flush", "chain", "ip", "packet_tracker", "forward")
+    restored = json.loads(run(*fetch))
+    route = (SOURCE + "/32", "via", "192.0.2.99", "dev", "pt-gateway-a")
+    run("ip", "route", "add", *route)
+    lookup = json.loads(run("ip", "-j", "route", "get", SOURCE, "from", TARGET, "iif", "pt-gateway-b"))[0]
+    stale = json.loads(run(*fetch))
+    run("ip", "route", "del", *route)
+    return {"denied": denied, "drop_counter": drops, "restored": restored,
+            "stale_next_hop": {**stale, "selected_gateway": lookup.get("gateway")},
+            "route_restored": json.loads(run(*fetch))}
+
 def linux_checks(parent_net):
     if os.getpid() != 1 or os.readlink("/proc/self/ns/net") == parent_net or links() != {"lo"}:
         raise RuntimeError("comparison requires a fresh private PID and network namespace")
@@ -155,6 +175,7 @@ def linux_checks(parent_net):
         restored = json.loads(run(*fetch))
         return {"baseline": baseline, "denied": denied, "restored": restored, "drop_counter": drops,
                 "availability": linux_availability(fetch),
+                "reply": linux_reply_checks(fetch),
                 "router_interfaces": sorted(links()), "router_peak_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss}
 
 
@@ -195,9 +216,21 @@ def modeled_checks():
     lab.set_interface_state("GATEWAY", "g0/1", False)
     down = rejected()
     lab.set_interface_state("GATEWAY", "g0/1", True)
+    link_restored = allowed()
+    lab.add_acl_rule("GATEWAY", "REPLY-PATH", "deny", "tcp", TARGET, SOURCE, 10, source_port=PORT)
+    lab.add_acl_rule("GATEWAY", "REPLY-PATH", "permit", "ip", "any", "any", 20)
+    lab.set_access_group("GATEWAY", "g0/0", "REPLY-PATH", "out")
+    reply_denied = rejected()
+    lab.add_acl_rule("GATEWAY", "REPLY-PATH", "permit", "tcp", TARGET, SOURCE, 10, source_port=PORT)
+    reply_restored = allowed()
+    lab.add_static_route("GATEWAY", SOURCE + "/32", next_hop="192.0.2.99")
+    reply_stale = rejected()
+    lab.devices["GATEWAY"].routes.clear()
     return {"baseline_status": baseline, "denied": denied, "restored_status": restored,
             "availability": {"stale_next_hop": stale, "route_restored": route_restored,
-                             "link_down": down, "link_restored": allowed()}}
+                             "link_down": down, "link_restored": link_restored},
+            "reply": {"denied": reply_denied, "restored": reply_restored,
+                      "stale_next_hop": reply_stale, "route_restored": allowed()}}
 
 
 def compare():
@@ -225,6 +258,15 @@ def compare():
             or any(observed[case].get("body") != "isolated HTTP service"
                    or observed[case]["status"] != modeled_availability[case] for case in ("route_restored", "link_restored"))):
         raise RuntimeError("the isolated Linux path and modeled availability disagreed")
+    reply, observed_reply = modeled["reply"], linux["reply"]
+    if (reply["denied"]["code"] != "acl_out_denied" or reply["denied"]["stage"] != "reply"
+            or reply["stale_next_hop"]["code"] != "next_hop_missing" or reply["stale_next_hop"]["stage"] != "reply"
+            or observed_reply["denied"]["status"] is not None or observed_reply["drop_counter"] < 1
+            or observed_reply["stale_next_hop"]["status"] is not None
+            or observed_reply["stale_next_hop"]["selected_gateway"] != reply["stale_next_hop"]["next_hop"]
+            or any(observed_reply[case].get("body") != "isolated HTTP service"
+                   or observed_reply[case]["status"] != reply[case] for case in ("restored", "route_restored"))):
+        raise RuntimeError("the isolated Linux path and modeled return failure disagreed")
     return {"modeled": modeled, "linux": linux, "elapsed_ms": round((perf_counter() - started) * 1000, 2)}
 
 

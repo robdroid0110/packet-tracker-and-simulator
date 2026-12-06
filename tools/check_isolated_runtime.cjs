@@ -52,6 +52,14 @@ async function stop(process, signal = 'SIGTERM') {
     execFileSync('python3', ['-c',
       'import sys; from netsim.enterprise_reference import build; build()[0].save(sys.argv[1])', state], {cwd: root});
     const before = await fs.readFile(state);
+    // A disposable tcpdump stand-in holds one actual namespace worker open.
+    // Removing it makes the next job use real tcpdump again.
+    const stub = path.join(folder, 'tcpdump');
+    const marker = path.join(folder, 'capture-started');
+    if (process.env.PT_TEST_CANCEL === '1') {
+      await fs.writeFile(stub, '#!/usr/bin/env python3\nfrom pathlib import Path\nfrom time import sleep\nPath(' + JSON.stringify(marker) + ').touch()\nsleep(20)\n', {mode: 0o700});
+      env.PATH = folder + path.delimiter + env.PATH;
+    }
     engine = launch('python3', ['--server', '--port', '0', '--state', state, '--ready-file', ready]);
     const server = await waitFor(async () => {
       if (engine.exitCode !== null) throw Error('Simulator exited');
@@ -103,6 +111,20 @@ async function stop(process, signal = 'SIGTERM') {
     assert.equal(denied.wire, null);
     await device.getByRole('status').filter({hasText: /Blocked by the model.*Worker idle/}).waitFor();
     if (recording) await delay(1600);
+    if (process.env.PT_TEST_CANCEL === '1') {
+      await source.selectOption('FIN-01');
+      const finished = device.waitForResponse(response => response.url().endsWith('/api/linux-runtime/probe'));
+      await run.click();
+      await waitFor(async () => { try { await fs.stat(marker); return true; } catch { return false; } }, 'live namespace capture child');
+      const cancel = device.getByRole('button', {name: 'Cancel displayed execution job'});
+      await cancel.click();
+      const reply = await finished;
+      assert.equal(reply.status(), 409);
+      assert.match((await reply.json()).error, /cancelled/);
+      await device.getByText('Execution provider idle · Last job: cancelled', {exact: true}).waitFor();
+      assert(await cancel.isDisabled());
+      await fs.unlink(stub);
+    }
     const granted = await probe('FIN-01');
     assert.deepEqual(granted.modeled.paths.forward, ['FIN-01', 'CORE', 'FIN-APP']);
     assert.deepEqual(granted.modeled.paths.reply, ['FIN-APP', 'CORE', 'FIN-01']);

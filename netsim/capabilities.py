@@ -10,7 +10,7 @@ CONTROL_PLANE_VERSION = 1
 ACTIONS = [
     {"id":"runtime.inspect","kinds":[],"syntax":"GET /api/device-runtime?device=NAME","description":"Read device processes, active modeled connections, listening sockets, and endpoint activity."},
     {"id":"runtime.manage","kinds":[],"syntax":"GET /api/device-runtime/schema; POST /api/device-runtime/action","description":"Manage modeled applications and authenticated sessions on the selected lab."},
-    {"id":"runtime.isolated_http","kinds":["server"],"syntax":"GET /api/linux-runtime[?device=NAME]; POST /api/linux-runtime/probe","description":"Opt-in Linux health probe through a modeled path, with a separate real Ethernet capture."},
+    {"id":"runtime.isolated_http","kinds":["server"],"syntax":"GET /api/linux-runtime[?device=NAME]; POST /api/linux-runtime/probe; POST /api/linux-runtime/cancel","description":"Opt-in Linux health probe through a modeled path, with a separate real Ethernet capture."},
     {"id":"investigation.inspect","kinds":[],"syntax":"GET /api/cyber-range/investigation/schema; GET /api/cyber-range/investigation?run_id=ID","description":"Discover enterprise investigation actions and read modeled evidence in an authorized workstation."},
     {"id":"investigation.runtime","kinds":[],"syntax":"GET /api/cyber-range/investigation/runtime?run_id=ID&device=NAME","description":"Read endpoint process, listener, session and journal evidence from an authorized investigation workstation."},
     {"id":"investigation.report","kinds":[],"syntax":"GET /api/cyber-range/investigation/report?run_id=ID","description":"Reopen a completed investigation report with its original SOC or owner invitation."},

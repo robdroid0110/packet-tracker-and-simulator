@@ -16,7 +16,7 @@ from netsim.model import NetworkLab, LabError
 from netsim.cli import CommandProcessor
 from netsim.capabilities import PRODUCT, CONTROL_PLANE_VERSION, registry
 from netsim.http_access import local_access
-from netsim.isolated_runtime import API_PATH as LINUX_RUNTIME_PATH, LinuxRuntime, RuntimeBusy, RuntimeUnavailable
+from netsim.isolated_runtime import API_PATH as LINUX_RUNTIME_PATH, LinuxRuntime, RuntimeBusy, RuntimeUnavailable, RuntimeCancelled, RuntimeConflict
 from netsim.device_catalog import CATALOG
 from netsim.original_icons import icon_svg
 from netsim.workspace_list import workspace_list, action_to_command, workspace_list_schema
@@ -496,7 +496,7 @@ class Handler(SimpleHTTPRequestHandler):
             self._json({"ok": False, "error": "cross-origin requests are not allowed"}, 403)
             return
         path = unquote(urlparse(self.path).path)
-        if path == LINUX_RUNTIME_PATH + "/probe":
+        if path in {LINUX_RUNTIME_PATH + "/probe", LINUX_RUNTIME_PATH + "/cancel"}:
             if not local_access(self):
                 self._json({"ok": False, "error": "The isolated runtime requires the loopback simulator."}, 403)
                 return
@@ -525,7 +525,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json({"ok":False,"error":"AI setup request size invalid"},400);return
         try:
             n = int(self.headers.get("content-length", "0"))
-            if path == LINUX_RUNTIME_PATH + "/probe" and not 2 <= n <= 4096:
+            if path in {LINUX_RUNTIME_PATH + "/probe", LINUX_RUNTIME_PATH + "/cancel"} and not 2 <= n <= 4096:
                 self._reject_large_request(n, "invalid isolated runtime request size")
                 return
             if n < 0 or n > 17_000_000:
@@ -548,10 +548,13 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as e:
             error={'code':'invalid_request','message':str(e)} if path == '/api/v1/connectivity/ping' else str(e)
             self._json({"ok": False, "error": error}, 400); return
-        if path == LINUX_RUNTIME_PATH + "/probe":
+        if path in {LINUX_RUNTIME_PATH + "/probe", LINUX_RUNTIME_PATH + "/cancel"}:
             try:
-                self._json(LINUX_RUNTIME.probe(LAB, LOCK, body))
-            except RuntimeBusy as exc:
+                if path.endswith("/cancel"):
+                    self._json(LINUX_RUNTIME.cancel(body))
+                else:
+                    self._json(LINUX_RUNTIME.probe(LAB, LOCK, body))
+            except (RuntimeBusy, RuntimeConflict, RuntimeCancelled) as exc:
                 self._json({"ok": False, "error": str(exc)}, 409)
             except RuntimeUnavailable as exc:
                 self._json({"ok": False, "error": str(exc)}, 503)
@@ -642,11 +645,13 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json({"ok": False, "error": str(exc)}, 400)
             return
         if path == "/api/activity/action":
-            from netsim.activity import progress
+            from netsim.activity import progress, activity_identity
             try:
                 with LOCK:
                     if not LAB.activity:
                         raise ValueError("No learning activity is loaded")
+                    if "activity_id" in body and body["activity_id"] != activity_identity(LAB.activity):
+                        raise ValueError("The learning activity changed. Refresh the activity window.")
                     action = body.get("action")
                     if action == "mark_page":
                         page = body.get("page")
@@ -974,7 +979,10 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        save_state()
+        LINUX_RUNTIME.close()
+        with LOCK:
+            save_state()
+        httpd.server_close()
 
 
 if __name__ == "__main__":

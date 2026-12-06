@@ -48,12 +48,24 @@ def plans(lab, inventory):
     stale.add_static_route(reference.CORE, reference.PARTNER_NETWORK, next_hop="10.77.254.22")
     alternate = deepcopy(lab)
     alternate.add_static_route(reference.CORE, reference.PARTNER_NETWORK, next_hop="10.77.254.18")
+    reply_acl = deepcopy(lab)
+    client, portal = (inventory[name]["ip"] for name in ("SOC-01", "PARTNER-PORTAL"))
+    reply_acl.add_acl_rule(reference.FIREWALL, "RETURN-TEST", "deny", "tcp", portal, client, 10, source_port=80)
+    reply_acl.add_acl_rule(reference.FIREWALL, "RETURN-TEST", "permit", "ip", "any", "any", 20)
+    reply_acl.set_access_group(reference.FIREWALL, "g0/0", "RETURN-TEST", "out")
+    reply_stale = deepcopy(lab)
+    reply_stale.add_static_route(reference.FIREWALL, reference.subnet(20), next_hop="10.77.254.22")
+    reply_alternate = deepcopy(lab)
+    reply_alternate.add_static_route(reference.FIREWALL, reference.subnet(20), next_hop="10.77.254.17")
     return (
         ("baseline", lab, [(name, "denied" if name == "hr-finance" else "delivered") for name in ENTERPRISE_FLOWS]),
         ("management-acl", policy, [("soc-management", "denied"), ("it-management", "delivered")]),
         ("finance-port-down", access_port, [("finance-web", "unreachable"), ("it-management", "delivered")]),
         ("stale-partner-next-hop", stale, [("soc-partner", "unreachable"), ("external-partner", "delivered")]),
         ("alternate-partner-uplink", alternate, [("soc-partner", "delivered"), ("hr-finance", "denied")]),
+        ("partner-reply-acl", reply_acl, [("soc-partner", "denied"), ("external-partner", "delivered")]),
+        ("partner-reply-stale-route", reply_stale, [("soc-partner", "unreachable"), ("external-partner", "delivered")]),
+        ("partner-reply-alternate", reply_alternate, [("soc-partner", "delivered"), ("hr-finance", "denied")]),
     )
 
 
@@ -100,34 +112,65 @@ def _query(session, source, target, inventory, port):
 
 
 def _comparison(lab, expected, native, rows):
-    if native["outcome"] != expected:
+    """Compare both legs in every returned trace row, never infer a missing leg."""
+    if native["outcome"] != expected or not rows or expected not in {"delivered", "denied", "unreachable"}:
         return "disagreed"
-    forward = [trace for row in rows for trace in row["forward"]]
-    replies = [trace for row in rows for trace in row["reply"]]
+    if any(not row["forward"] or any(len(row[leg]) >= FLOW_LIMIT for leg in ("forward", "reply")) for row in rows):
+        return "disagreed"
+
+    def accepted(traces, leg):
+        return bool(traces) and all(trace["disposition"] == "ACCEPTED"
+                                    and trace["nodes"] == native["paths"][leg] for trace in traces)
+
     if expected == "delivered":
-        agrees = all(row["reply"] for row in rows) and all(
-            trace["disposition"] == "ACCEPTED" and trace["nodes"] == native["paths"][direction]
-            for direction, traces in (("forward", forward), ("reply", replies)) for trace in traces)
-    elif expected == "denied":
-        reason = native["reason"]
-        direction = "in" if reason["code"] == "acl_in_denied" else "out"
+        return "agreed" if all(accepted(row[leg], leg) for row in rows for leg in ("forward", "reply")) else "disagreed"
+
+    failed_leg = native["stage"]
+    if failed_leg not in {"forward", "reply"}:
+        return "inconclusive"  # source selection is outside this trace contract
+    if failed_leg == "reply":
+        if not all(accepted(row["forward"], "forward") and row["reply"] for row in rows):
+            return "disagreed"
+    elif any(row["reply"] for row in rows):
+        return "disagreed"
+
+    traces = [trace for row in rows for trace in row[failed_leg]]
+    if not traces or any(trace["nodes"] != native["paths"][failed_leg] for trace in traces):
+        return "disagreed"
+    reason = native["reason"]
+    if expected == "denied":
+        directions = {"acl_in_denied": ("in", "INGRESS_FILTER"), "acl_out_denied": ("out", "EGRESS_FILTER")}
+        if reason.get("code") not in directions:
+            return "disagreed"
+        direction, filter_type = directions[reason["code"]]
         binding = lab._iface(reason["device"], reason["interface"])
         acl = binding.ip_access_group_in if direction == "in" else binding.ip_access_group_out
-        failed_leg = "reply" if native["stage"] == "reply" else "forward"
-        traces = replies if failed_leg == "reply" else forward
-        agrees = bool(traces) and all(trace["disposition"] == "DENIED_" + direction.upper()
-                                     and trace["nodes"] == native["paths"][failed_leg] and any(
+        agrees = bool(acl) and all(trace["disposition"] == "DENIED_" + direction.upper() and any(
             step["node"] == reason["device"].lower() and step["name"] == acl and step["action"] == "DENIED"
-            for step in trace["filters"]) for trace in traces)
-    else:
-        dispositions = {trace["disposition"] for trace in forward}
-        definite_failures = {"NEIGHBOR_UNREACHABLE", "NO_ROUTE", "NULL_ROUTE"}
-        same_path = not replies and all(trace["nodes"] == native["paths"]["forward"] for trace in forward)
-        if same_path and "INSUFFICIENT_INFO" in dispositions and dispositions <= definite_failures | {"INSUFFICIENT_INFO"}:
-            return "inconclusive"
-        agrees = same_path and dispositions <= definite_failures
-    return "agreed" if agrees else "disagreed"
+            and step["direction"] == filter_type for step in trace["filters"]) for trace in traces)
+        return "agreed" if agrees else "disagreed"
 
+    # A missing next hop must agree on the selected gateway, not merely the
+    # final router. Batfish's uncertainty is not proof of unreachability.
+    if reason.get("code") == "next_hop_missing":
+        for trace in traces:
+            if not any(route["node"] == reason["device"].lower() and route["next_hop"] == reason["next_hop"]
+                       for route in trace["static_routes"]):
+                return "disagreed"
+    dispositions = {trace["disposition"] for trace in traces}
+    definite_failures = {"NEIGHBOR_UNREACHABLE", "NO_ROUTE", "NULL_ROUTE"}
+    if not dispositions <= definite_failures | {"INSUFFICIENT_INFO"}:
+        return "disagreed"
+    return "inconclusive" if "INSUFFICIENT_INFO" in dispositions else "agreed"
+
+
+def _next_hop_evidence(rows, leg, node, prefix, expected):
+    """Require the selected route in each trace, not just their union."""
+    traces = [trace for row in rows for trace in row[leg]]
+    selections = [{route["next_hop"] for route in trace["static_routes"]
+                   if route["node"] == node.lower() and route["prefix"] == prefix} for trace in traces]
+    return {"packet_tracker": expected, "batfish": sorted(set().union(*selections)),
+            "agreed": bool(selections) and all(hops == {expected} for hops in selections)}
 
 def _rss(pid):
     status = Path(f"/proc/{pid}/status").read_text().splitlines()
@@ -181,11 +224,19 @@ def _compare(process, engine, root, started, startup_ms):
                           "packet_tracker": native, "batfish": batfish}
             if check == "soc-partner":
                 planned = candidate.route_for(reference.CORE, inventory[target]["ip"]).next_hop
-                hops = {route["next_hop"] for row in batfish for trace in row["forward"] for route in trace["static_routes"]
-                        if route["node"] == reference.CORE.lower() and route["prefix"] == reference.PARTNER_NETWORK}
-                comparison["next_hop"] = {"packet_tracker": planned, "batfish": sorted(hops), "agreed": hops == {planned}}
-                if hops != {planned}:
+                comparison["next_hop"] = _next_hop_evidence(batfish, "forward", reference.CORE,
+                                                               reference.PARTNER_NETWORK, planned)
+                if not comparison["next_hop"]["agreed"]:
                     comparison["status"] = "disagreed"
+                # For a completed forward leg, compare the return static
+                # next hop too, including an asymmetric repair.
+                if native["paths"]["reply"]:
+                    reply_route = candidate.route_for(reference.FIREWALL, inventory[source]["ip"])
+                    # An egress ACL denial may still have selected the route.
+                    comparison["reply_next_hop"] = _next_hop_evidence(
+                        batfish, "reply", reference.FIREWALL, reference.subnet(20), reply_route.next_hop)
+                    if not comparison["reply_next_hop"]["agreed"]:
+                        comparison["status"] = "disagreed"
             snapshot["checks"].append(comparison)
         passed = sum(check["status"] == "agreed" for check in snapshot["checks"])
         snapshot["elapsed_ms"] = round((perf_counter() - before) * 1000, 2)
@@ -193,8 +244,9 @@ def _compare(process, engine, root, started, startup_ms):
         print(f"{name:<26} {sum(parser.values())} parsed · {passed}/{len(checks)} path checks agree", flush=True)
         for check in snapshot["checks"]:
             if check["status"] != "agreed":
-                outcomes = sorted({trace["disposition"] for row in check["batfish"] for trace in row["forward"]})
-                print(f"  {check['id']} · {check['status']} · Batfish {', '.join(outcomes)}", flush=True)
+                outcomes = {leg: sorted({trace["disposition"] for row in check["batfish"] for trace in row[leg]})
+                            for leg in ("forward", "reply")}
+                print(f"  {check['id']} · {check['status']} · forward {outcomes['forward']} · reply {outcomes['reply']}", flush=True)
     checked = [check for snapshot in report["snapshots"] for check in snapshot["checks"]]
     report["checks"] = len(checked)
     for status in ("agreed", "inconclusive", "disagreed"):

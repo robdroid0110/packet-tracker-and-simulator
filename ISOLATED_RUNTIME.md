@@ -20,6 +20,7 @@ The Linux executable accepts the same environment setting and server arguments. 
 | `GET /api/linux-runtime` | Provider state, runtime limits and fixed request |
 | `GET /api/linux-runtime?device=SERVER` | Also lists the modeled server addresses and eligible clients |
 | `POST /api/linux-runtime/probe` | JSON object with `source`, `target` and `address`. `target` is the server device name and `address` is one of its assigned IPv4 addresses. |
+| `POST /api/linux-runtime/cancel` | JSON object with the exact current `job_id` from provider status. Cancellation is a request; the slot remains occupied until teardown completes. |
 
 The loopback and Host checks apply to each operation. A browser request must use the same origin. The POST uses `Content-Type: application/json`. For example, with an existing Finance topology on the local engine, supply these run parameters.
 
@@ -27,9 +28,15 @@ The loopback and Host checks apply to each operation. A browser request must use
 {"source":"FIN-01","target":"FIN-APP","address":"10.77.60.10"}
 ```
 
-`outcome: "blocked"` returns the modeled reason, available paths and `wire: null`. `outcome: "completed"` returns `wire.status`, `body`, base64 `pcap`, captured bytes, temporary endpoint addresses, interface name and resource measurements. HTTP 400 indicates invalid input. HTTP 409 reports an occupied worker slot. HTTP 503 reports a disabled, unavailable or failed worker.
+`outcome: "blocked"` returns the modeled reason, available paths and `wire: null`. `outcome: "completed"` returns `wire.status`, `body`, base64 `pcap`, captured bytes, temporary endpoint addresses, interface name and resource measurements. HTTP 400 indicates invalid input. Each successful probe also returns its unique `job_id`. HTTP 409 reports an occupied worker slot, a cancelled probe or a stale cancellation ID. HTTP 503 reports a disabled, unavailable or failed worker.
 
-The local MCP adapter exposes `packet_tracker_linux_runtime` with `--linux-runtime`. Add `--write` to expose `packet_tracker_isolated_http`. These names map to the same HTTP operations. The remote MCP preview omits the isolated provider.
+The local MCP adapter exposes `packet_tracker_linux_runtime` with `--linux-runtime`. Add `--write` to expose `packet_tracker_isolated_http` and `packet_tracker_cancel_execution`. These names map to the same HTTP operations. The remote MCP preview omits the isolated provider.
+
+## Execution lifecycle
+
+The reusable `netsim/execution_provider.py` controller admits one job per provider. Discovery includes `lifecycle.active` (ID, checking/running/cancelling phase, elapsed time), `lifecycle.last` (only the latest terminal job ID, outcome and elapsed time), and `lifecycle.closed`. A completed lifecycle job may represent a modeled denial; inspect the probe outcome rather than treating lifecycle completion as proof of real traffic. IDs are local ephemeral job identities, not credentials. Other same-user local clients can cancel the displayed job; stale IDs never cancel a subsequent job. No job history, secrets or captures are persisted by the lifecycle.
+
+The Runtime panel can refresh and cancel the displayed job. Cancellation closes the worker's control pipe, waits for namespace teardown and uses bounded supervisor termination as a fallback. The original synchronous probe returns HTTP 409 after cancellation, not a successful capture. The next job is admitted only after the previous provider call has returned from cleanup. Graceful engine shutdown closes admission and requests cancellation; abrupt controller death is separately guarded by pipe EOF and the private PID namespace. Resource limits and the fixed fixture remain provider-specific. This is a reusable local lifecycle, not an OCI or VM manager or a per-user authorization system.
 
 ## Execution boundary
 
@@ -45,4 +52,4 @@ One request can run per engine. The worker applies an eight-second deadline, a 1
 PTS_TEST_LINUX_RUNTIME=1 python3 -m unittest discover -s tests -p test_isolated_runtime.py -v
 ```
 
-The live checks use TShark to decode the real Ethernet frames, test modeled policy denial, and kill a controller while its namespace is active. The optional MCP case exercises worker discovery and execution through stdio.
+The live checks use TShark to decode the real Ethernet frames, test modeled policy denial, and kill a controller while its namespace is active. The optional MCP case exercises worker discovery and execution through stdio. Cancellation uses a deliberately delayed capture fixture inside a real private namespace, checks teardown and retries with real tcpdump. Chromium and native Qt exercise the same cancellation control with `PT_TEST_CANCEL=1`.
