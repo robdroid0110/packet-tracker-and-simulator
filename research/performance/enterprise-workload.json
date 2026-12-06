@@ -1,0 +1,369 @@
+{
+  "platform": "Linux-7.2.15-arch1-1-x86_64-with-glibc2.44",
+  "python": "3.14.10",
+  "runs": [
+    {
+      "devices": 50,
+      "links": 50,
+      "file_bytes": 325103,
+      "construct": {
+        "ms": 61.84,
+        "cpu_ms": 60.54
+      },
+      "save": {
+        "ms": 10.64,
+        "cpu_ms": 10.25
+      },
+      "load": {
+        "ms": 8.33,
+        "cpu_ms": 7.4
+      },
+      "http": [
+        {
+          "ms": 8.3,
+          "cpu_ms": 8.14
+        },
+        {
+          "ms": 11.78,
+          "cpu_ms": 11.71
+        },
+        {
+          "ms": 8.09,
+          "cpu_ms": 8.07
+        }
+      ],
+      "http_median_ms": 8.3,
+      "workload": {
+        "ms": 124.28,
+        "cpu_ms": 123.84,
+        "sim_seconds": 30,
+        "operations": 24,
+        "packet_events": 181
+      },
+      "process_peak_rss_mib": 26.71
+    },
+    {
+      "devices": 100,
+      "links": 100,
+      "file_bytes": 511771,
+      "construct": {
+        "ms": 71.72,
+        "cpu_ms": 69.57
+      },
+      "save": {
+        "ms": 19.48,
+        "cpu_ms": 18.71
+      },
+      "load": {
+        "ms": 11.58,
+        "cpu_ms": 10.48
+      },
+      "http": [
+        {
+          "ms": 19.56,
+          "cpu_ms": 19.4
+        },
+        {
+          "ms": 17.76,
+          "cpu_ms": 17.64
+        },
+        {
+          "ms": 16.85,
+          "cpu_ms": 16.78
+        }
+      ],
+      "http_median_ms": 17.76,
+      "workload": {
+        "ms": 128.18,
+        "cpu_ms": 127.63,
+        "sim_seconds": 30,
+        "operations": 24,
+        "packet_events": 181
+      },
+      "process_peak_rss_mib": 26.71
+    },
+    {
+      "devices": 200,
+      "links": 200,
+      "file_bytes": 892417,
+      "construct": {
+        "ms": 83.56,
+        "cpu_ms": 82.36
+      },
+      "save": {
+        "ms": 39.39,
+        "cpu_ms": 39.17
+      },
+      "load": {
+        "ms": 16.84,
+        "cpu_ms": 15.89
+      },
+      "http": [
+        {
+          "ms": 30.86,
+          "cpu_ms": 30.68
+        },
+        {
+          "ms": 30.73,
+          "cpu_ms": 30.64
+        },
+        {
+          "ms": 30.6,
+          "cpu_ms": 30.51
+        }
+      ],
+      "http_median_ms": 30.73,
+      "workload": {
+        "ms": 130.17,
+        "cpu_ms": 129.76,
+        "sim_seconds": 30,
+        "operations": 24,
+        "packet_events": 181
+      },
+      "process_peak_rss_mib": 28.93
+    },
+    {
+      "devices": 500,
+      "links": 500,
+      "file_bytes": 2051842,
+      "construct": {
+        "ms": 175.76,
+        "cpu_ms": 173.15
+      },
+      "save": {
+        "ms": 143.75,
+        "cpu_ms": 143.12
+      },
+      "load": {
+        "ms": 39.34,
+        "cpu_ms": 38.22
+      },
+      "http": [
+        {
+          "ms": 78.48,
+          "cpu_ms": 77.72
+        },
+        {
+          "ms": 84.19,
+          "cpu_ms": 83.71
+        },
+        {
+          "ms": 74.63,
+          "cpu_ms": 74.25
+        }
+      ],
+      "http_median_ms": 78.48,
+      "workload": {
+        "ms": 147.13,
+        "cpu_ms": 146.51,
+        "sim_seconds": 30,
+        "operations": 24,
+        "packet_events": 181
+      },
+      "process_peak_rss_mib": 34.81
+    },
+    {
+      "devices": 1000,
+      "links": 1000,
+      "file_bytes": 3961955,
+      "construct": {
+        "ms": 453.03,
+        "cpu_ms": 449.34
+      },
+      "save": {
+        "ms": 445.85,
+        "cpu_ms": 443.96
+      },
+      "load": {
+        "ms": 91.07,
+        "cpu_ms": 88.48
+      },
+      "http": [
+        {
+          "ms": 154.04,
+          "cpu_ms": 152.7
+        },
+        {
+          "ms": 147.54,
+          "cpu_ms": 146.64
+        },
+        {
+          "ms": 153.92,
+          "cpu_ms": 153.07
+        }
+      ],
+      "http_median_ms": 153.92,
+      "workload": {
+        "ms": 179.66,
+        "cpu_ms": 178.84,
+        "sim_seconds": 30,
+        "operations": 24,
+        "packet_events": 181
+      },
+      "process_peak_rss_mib": 45.46
+    }
+  ],
+  "original_runs": [
+    {
+      "devices": 50,
+      "links": 50,
+      "file_bytes": 325103,
+      "construct": {
+        "ms": 135.94,
+        "cpu_ms": 134.47
+      },
+      "save": {
+        "ms": 10.25,
+        "cpu_ms": 10.07
+      },
+      "load": {
+        "ms": 8.37,
+        "cpu_ms": 7.44
+      },
+      "http": [
+        {
+          "ms": 27.78,
+          "cpu_ms": 27.64
+        },
+        {
+          "ms": 27.34,
+          "cpu_ms": 27.28
+        },
+        {
+          "ms": 27.28,
+          "cpu_ms": 27.22
+        }
+      ],
+      "http_median_ms": 27.34,
+      "workload": {
+        "ms": 501.93,
+        "cpu_ms": 500.17,
+        "sim_seconds": 30,
+        "operations": 24,
+        "packet_events": 181
+      },
+      "process_peak_rss_mib": 26.29
+    },
+    {
+      "devices": 100,
+      "links": 100,
+      "file_bytes": 511771,
+      "construct": {
+        "ms": 141.77,
+        "cpu_ms": 139.93
+      },
+      "save": {
+        "ms": 18.24,
+        "cpu_ms": 18.03
+      },
+      "load": {
+        "ms": 10.77,
+        "cpu_ms": 9.99
+      },
+      "http": [
+        {
+          "ms": 107.3,
+          "cpu_ms": 106.86
+        },
+        {
+          "ms": 106.94,
+          "cpu_ms": 106.46
+        },
+        {
+          "ms": 107.7,
+          "cpu_ms": 107.3
+        }
+      ],
+      "http_median_ms": 107.3,
+      "workload": {
+        "ms": 487.23,
+        "cpu_ms": 486.05,
+        "sim_seconds": 30,
+        "operations": 24,
+        "packet_events": 181
+      },
+      "process_peak_rss_mib": 26.48
+    },
+    {
+      "devices": 200,
+      "links": 200,
+      "file_bytes": 892417,
+      "construct": {
+        "ms": 157.73,
+        "cpu_ms": 155.95
+      },
+      "save": {
+        "ms": 39.87,
+        "cpu_ms": 39.53
+      },
+      "load": {
+        "ms": 17.85,
+        "cpu_ms": 16.8
+      },
+      "http": [
+        {
+          "ms": 252.77,
+          "cpu_ms": 251.73
+        },
+        {
+          "ms": 249.79,
+          "cpu_ms": 248.86
+        },
+        {
+          "ms": 250.34,
+          "cpu_ms": 249.53
+        }
+      ],
+      "http_median_ms": 250.34,
+      "workload": {
+        "ms": 532.21,
+        "cpu_ms": 530.16,
+        "sim_seconds": 30,
+        "operations": 24,
+        "packet_events": 181
+      },
+      "process_peak_rss_mib": 28.78
+    },
+    {
+      "devices": 500,
+      "links": 500,
+      "file_bytes": 2051842,
+      "construct": {
+        "ms": 239.93,
+        "cpu_ms": 237.8
+      },
+      "save": {
+        "ms": 142.29,
+        "cpu_ms": 141.31
+      },
+      "load": {
+        "ms": 38.24,
+        "cpu_ms": 36.78
+      },
+      "http": [
+        {
+          "ms": 636.35,
+          "cpu_ms": 634.22
+        },
+        {
+          "ms": 635.49,
+          "cpu_ms": 633.46
+        },
+        {
+          "ms": 636.69,
+          "cpu_ms": 634.93
+        }
+      ],
+      "http_median_ms": 636.35,
+      "workload": {
+        "ms": 658.28,
+        "cpu_ms": 655.49,
+        "sim_seconds": 30,
+        "operations": 24,
+        "packet_events": 181
+      },
+      "process_peak_rss_mib": 34.62
+    }
+  ],
+  "original_1000_status": "load rejected 447 physical placement rows exceeding expected coordinates"
+}

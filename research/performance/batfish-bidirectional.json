@@ -1,0 +1,1669 @@
+{
+  "batfish": "2026.08.27.3685",
+  "pybatfish": "2026.9.17.3748",
+  "devices": 47,
+  "links": 48,
+  "java_heap_mib": 768,
+  "startup_ms": 901.63,
+  "snapshots": [
+    {
+      "name": "baseline",
+      "parsed": {
+        "HOST": 34,
+        "CISCO_IOS": 13
+      },
+      "checks": [
+        {
+          "id": "finance-web",
+          "expected": "delivered",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "delivered",
+            "paths": {
+              "forward": [
+                "fin-01",
+                "core",
+                "fin-app"
+              ],
+              "reply": [
+                "fin-app",
+                "core",
+                "fin-01"
+              ]
+            },
+            "reason": {},
+            "stage": "reply"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "fin-01",
+                    "core",
+                    "fin-app"
+                  ],
+                  "filters": [
+                    {
+                      "node": "core",
+                      "name": "FINANCE-APPLICATION",
+                      "action": "PERMITTED",
+                      "direction": "EGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "fin-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.40.1"
+                    }
+                  ]
+                }
+              ],
+              "reply": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "fin-app",
+                    "core",
+                    "fin-01"
+                  ],
+                  "filters": [],
+                  "static_routes": [
+                    {
+                      "node": "fin-app",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.60.1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hr-finance",
+          "expected": "denied",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "denied",
+            "paths": {
+              "forward": [
+                "hr-01",
+                "core"
+              ],
+              "reply": []
+            },
+            "reason": {
+              "code": "acl_out_denied",
+              "device": "CORE",
+              "interface": "g0/0.60"
+            },
+            "stage": "forward"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "DENIED_OUT",
+                  "nodes": [
+                    "hr-01",
+                    "core"
+                  ],
+                  "filters": [
+                    {
+                      "node": "core",
+                      "name": "FINANCE-APPLICATION",
+                      "action": "DENIED",
+                      "direction": "EGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "hr-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.50.1"
+                    }
+                  ]
+                }
+              ],
+              "reply": []
+            }
+          ]
+        },
+        {
+          "id": "finance-application-records",
+          "expected": "delivered",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "delivered",
+            "paths": {
+              "forward": [
+                "fin-app",
+                "core",
+                "fin-data"
+              ],
+              "reply": [
+                "fin-data",
+                "core",
+                "fin-app"
+              ]
+            },
+            "reason": {},
+            "stage": "reply"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "fin-app",
+                    "core",
+                    "fin-data"
+                  ],
+                  "filters": [
+                    {
+                      "node": "core",
+                      "name": "FINANCE-DATA",
+                      "action": "PERMITTED",
+                      "direction": "EGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "fin-app",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.60.1"
+                    }
+                  ]
+                }
+              ],
+              "reply": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "fin-data",
+                    "core",
+                    "fin-app"
+                  ],
+                  "filters": [
+                    {
+                      "node": "core",
+                      "name": "FINANCE-APPLICATION",
+                      "action": "PERMITTED",
+                      "direction": "EGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "fin-data",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.65.1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "soc-management",
+          "expected": "delivered",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "delivered",
+            "paths": {
+              "forward": [
+                "soc-01",
+                "core",
+                "ops-jump"
+              ],
+              "reply": [
+                "ops-jump",
+                "core",
+                "soc-01"
+              ]
+            },
+            "reason": {},
+            "stage": "reply"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "soc-01",
+                    "core",
+                    "ops-jump"
+                  ],
+                  "filters": [
+                    {
+                      "node": "core",
+                      "name": "SHARED-SERVICES",
+                      "action": "PERMITTED",
+                      "direction": "EGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "soc-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.20.1"
+                    }
+                  ]
+                }
+              ],
+              "reply": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "ops-jump",
+                    "core",
+                    "soc-01"
+                  ],
+                  "filters": [],
+                  "static_routes": [
+                    {
+                      "node": "ops-jump",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.70.1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "it-management",
+          "expected": "delivered",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "delivered",
+            "paths": {
+              "forward": [
+                "it-01",
+                "core",
+                "ops-jump"
+              ],
+              "reply": [
+                "ops-jump",
+                "core",
+                "it-01"
+              ]
+            },
+            "reason": {},
+            "stage": "reply"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "it-01",
+                    "core",
+                    "ops-jump"
+                  ],
+                  "filters": [
+                    {
+                      "node": "core",
+                      "name": "SHARED-SERVICES",
+                      "action": "PERMITTED",
+                      "direction": "EGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "it-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.30.1"
+                    }
+                  ]
+                }
+              ],
+              "reply": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "ops-jump",
+                    "core",
+                    "it-01"
+                  ],
+                  "filters": [],
+                  "static_routes": [
+                    {
+                      "node": "ops-jump",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.70.1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "soc-partner",
+          "expected": "delivered",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "delivered",
+            "paths": {
+              "forward": [
+                "soc-01",
+                "core",
+                "edge-fw",
+                "partner-portal"
+              ],
+              "reply": [
+                "partner-portal",
+                "edge-fw",
+                "core",
+                "soc-01"
+              ]
+            },
+            "reason": {},
+            "stage": "reply"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "soc-01",
+                    "core",
+                    "edge-fw",
+                    "partner-portal"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "PARTNER-OPS",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "soc-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.20.1"
+                    },
+                    {
+                      "node": "core",
+                      "prefix": "198.51.100.0/24",
+                      "next_hop": "10.77.254.2"
+                    }
+                  ]
+                }
+              ],
+              "reply": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "partner-portal",
+                    "edge-fw",
+                    "core",
+                    "soc-01"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "DMZ-IN",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "partner-portal",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "198.51.100.1"
+                    },
+                    {
+                      "node": "edge-fw",
+                      "prefix": "10.77.20.0/24",
+                      "next_hop": "10.77.254.1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "next_hop": {
+            "packet_tracker": "10.77.254.2",
+            "batfish": [
+              "10.77.254.2"
+            ],
+            "agreed": true
+          },
+          "reply_next_hop": {
+            "packet_tracker": "10.77.254.1",
+            "batfish": [
+              "10.77.254.1"
+            ],
+            "agreed": true
+          }
+        },
+        {
+          "id": "external-partner",
+          "expected": "delivered",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "delivered",
+            "paths": {
+              "forward": [
+                "ext-01",
+                "edge-fw",
+                "partner-portal"
+              ],
+              "reply": [
+                "partner-portal",
+                "edge-fw",
+                "ext-01"
+              ]
+            },
+            "reason": {},
+            "stage": "reply"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "ext-01",
+                    "edge-fw",
+                    "partner-portal"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "EXTERNAL-IN",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "ext-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "203.0.113.1"
+                    }
+                  ]
+                }
+              ],
+              "reply": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "partner-portal",
+                    "edge-fw",
+                    "ext-01"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "DMZ-IN",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "partner-portal",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "198.51.100.1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "elapsed_ms": 6363.34
+    },
+    {
+      "name": "management-acl",
+      "parsed": {
+        "HOST": 34,
+        "CISCO_IOS": 13
+      },
+      "checks": [
+        {
+          "id": "soc-management",
+          "expected": "denied",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "denied",
+            "paths": {
+              "forward": [
+                "soc-01",
+                "core"
+              ],
+              "reply": []
+            },
+            "reason": {
+              "code": "acl_out_denied",
+              "device": "CORE",
+              "interface": "g0/0.70"
+            },
+            "stage": "forward"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "DENIED_OUT",
+                  "nodes": [
+                    "soc-01",
+                    "core"
+                  ],
+                  "filters": [
+                    {
+                      "node": "core",
+                      "name": "SHARED-SERVICES",
+                      "action": "DENIED",
+                      "direction": "EGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "soc-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.20.1"
+                    }
+                  ]
+                }
+              ],
+              "reply": []
+            }
+          ]
+        },
+        {
+          "id": "it-management",
+          "expected": "delivered",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "delivered",
+            "paths": {
+              "forward": [
+                "it-01",
+                "core",
+                "ops-jump"
+              ],
+              "reply": [
+                "ops-jump",
+                "core",
+                "it-01"
+              ]
+            },
+            "reason": {},
+            "stage": "reply"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "it-01",
+                    "core",
+                    "ops-jump"
+                  ],
+                  "filters": [
+                    {
+                      "node": "core",
+                      "name": "SHARED-SERVICES",
+                      "action": "PERMITTED",
+                      "direction": "EGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "it-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.30.1"
+                    }
+                  ]
+                }
+              ],
+              "reply": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "ops-jump",
+                    "core",
+                    "it-01"
+                  ],
+                  "filters": [],
+                  "static_routes": [
+                    {
+                      "node": "ops-jump",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.70.1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "elapsed_ms": 1125.61
+    },
+    {
+      "name": "finance-port-down",
+      "parsed": {
+        "HOST": 34,
+        "CISCO_IOS": 13
+      },
+      "checks": [
+        {
+          "id": "finance-web",
+          "expected": "unreachable",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "unreachable",
+            "paths": {
+              "forward": [
+                "fin-01",
+                "core"
+              ],
+              "reply": []
+            },
+            "reason": {
+              "code": "l2_unreachable",
+              "device": "CORE",
+              "interface": "g0/0.60",
+              "attachment": {
+                "reason": "interface shutdown",
+                "endpoints": [
+                  {
+                    "device": "FIN-SVC-SW",
+                    "interface": "fa0/1",
+                    "admin_up": false,
+                    "powered": true
+                  },
+                  {
+                    "device": "FIN-APP",
+                    "interface": "eth0",
+                    "admin_up": true,
+                    "powered": true
+                  }
+                ]
+              }
+            },
+            "stage": "forward"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "NEIGHBOR_UNREACHABLE",
+                  "nodes": [
+                    "fin-01",
+                    "core"
+                  ],
+                  "filters": [
+                    {
+                      "node": "core",
+                      "name": "FINANCE-APPLICATION",
+                      "action": "PERMITTED",
+                      "direction": "EGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "fin-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.40.1"
+                    }
+                  ]
+                }
+              ],
+              "reply": []
+            }
+          ]
+        },
+        {
+          "id": "it-management",
+          "expected": "delivered",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "delivered",
+            "paths": {
+              "forward": [
+                "it-01",
+                "core",
+                "ops-jump"
+              ],
+              "reply": [
+                "ops-jump",
+                "core",
+                "it-01"
+              ]
+            },
+            "reason": {},
+            "stage": "reply"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "it-01",
+                    "core",
+                    "ops-jump"
+                  ],
+                  "filters": [
+                    {
+                      "node": "core",
+                      "name": "SHARED-SERVICES",
+                      "action": "PERMITTED",
+                      "direction": "EGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "it-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.30.1"
+                    }
+                  ]
+                }
+              ],
+              "reply": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "ops-jump",
+                    "core",
+                    "it-01"
+                  ],
+                  "filters": [],
+                  "static_routes": [
+                    {
+                      "node": "ops-jump",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.70.1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "elapsed_ms": 1289.26
+    },
+    {
+      "name": "stale-partner-next-hop",
+      "parsed": {
+        "HOST": 34,
+        "CISCO_IOS": 13
+      },
+      "checks": [
+        {
+          "id": "soc-partner",
+          "expected": "unreachable",
+          "status": "inconclusive",
+          "packet_tracker": {
+            "outcome": "unreachable",
+            "paths": {
+              "forward": [
+                "soc-01",
+                "core"
+              ],
+              "reply": []
+            },
+            "reason": {
+              "code": "next_hop_missing",
+              "device": "CORE",
+              "next_hop": "10.77.254.22"
+            },
+            "stage": "forward"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "INSUFFICIENT_INFO",
+                  "nodes": [
+                    "soc-01",
+                    "core"
+                  ],
+                  "filters": [],
+                  "static_routes": [
+                    {
+                      "node": "soc-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.20.1"
+                    },
+                    {
+                      "node": "core",
+                      "prefix": "198.51.100.0/24",
+                      "next_hop": "10.77.254.22"
+                    }
+                  ]
+                }
+              ],
+              "reply": []
+            }
+          ],
+          "next_hop": {
+            "packet_tracker": "10.77.254.22",
+            "batfish": [
+              "10.77.254.22"
+            ],
+            "agreed": true
+          }
+        },
+        {
+          "id": "external-partner",
+          "expected": "delivered",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "delivered",
+            "paths": {
+              "forward": [
+                "ext-01",
+                "edge-fw",
+                "partner-portal"
+              ],
+              "reply": [
+                "partner-portal",
+                "edge-fw",
+                "ext-01"
+              ]
+            },
+            "reason": {},
+            "stage": "reply"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "ext-01",
+                    "edge-fw",
+                    "partner-portal"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "EXTERNAL-IN",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "ext-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "203.0.113.1"
+                    }
+                  ]
+                }
+              ],
+              "reply": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "partner-portal",
+                    "edge-fw",
+                    "ext-01"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "DMZ-IN",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "partner-portal",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "198.51.100.1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "elapsed_ms": 1364.56
+    },
+    {
+      "name": "alternate-partner-uplink",
+      "parsed": {
+        "HOST": 34,
+        "CISCO_IOS": 13
+      },
+      "checks": [
+        {
+          "id": "soc-partner",
+          "expected": "delivered",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "delivered",
+            "paths": {
+              "forward": [
+                "soc-01",
+                "core",
+                "edge-fw",
+                "partner-portal"
+              ],
+              "reply": [
+                "partner-portal",
+                "edge-fw",
+                "core",
+                "soc-01"
+              ]
+            },
+            "reason": {},
+            "stage": "reply"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "soc-01",
+                    "core",
+                    "edge-fw",
+                    "partner-portal"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "PARTNER-OPS",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "soc-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.20.1"
+                    },
+                    {
+                      "node": "core",
+                      "prefix": "198.51.100.0/24",
+                      "next_hop": "10.77.254.18"
+                    }
+                  ]
+                }
+              ],
+              "reply": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "partner-portal",
+                    "edge-fw",
+                    "core",
+                    "soc-01"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "DMZ-IN",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "partner-portal",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "198.51.100.1"
+                    },
+                    {
+                      "node": "edge-fw",
+                      "prefix": "10.77.20.0/24",
+                      "next_hop": "10.77.254.1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "next_hop": {
+            "packet_tracker": "10.77.254.18",
+            "batfish": [
+              "10.77.254.18"
+            ],
+            "agreed": true
+          },
+          "reply_next_hop": {
+            "packet_tracker": "10.77.254.1",
+            "batfish": [
+              "10.77.254.1"
+            ],
+            "agreed": true
+          }
+        },
+        {
+          "id": "hr-finance",
+          "expected": "denied",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "denied",
+            "paths": {
+              "forward": [
+                "hr-01",
+                "core"
+              ],
+              "reply": []
+            },
+            "reason": {
+              "code": "acl_out_denied",
+              "device": "CORE",
+              "interface": "g0/0.60"
+            },
+            "stage": "forward"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "DENIED_OUT",
+                  "nodes": [
+                    "hr-01",
+                    "core"
+                  ],
+                  "filters": [
+                    {
+                      "node": "core",
+                      "name": "FINANCE-APPLICATION",
+                      "action": "DENIED",
+                      "direction": "EGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "hr-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.50.1"
+                    }
+                  ]
+                }
+              ],
+              "reply": []
+            }
+          ]
+        }
+      ],
+      "elapsed_ms": 1121.14
+    },
+    {
+      "name": "partner-reply-acl",
+      "parsed": {
+        "HOST": 34,
+        "CISCO_IOS": 13
+      },
+      "checks": [
+        {
+          "id": "soc-partner",
+          "expected": "denied",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "denied",
+            "paths": {
+              "forward": [
+                "soc-01",
+                "core",
+                "edge-fw",
+                "partner-portal"
+              ],
+              "reply": [
+                "partner-portal",
+                "edge-fw"
+              ]
+            },
+            "reason": {
+              "code": "acl_out_denied",
+              "device": "EDGE-FW",
+              "interface": "g0/0"
+            },
+            "stage": "reply"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "soc-01",
+                    "core",
+                    "edge-fw",
+                    "partner-portal"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "PARTNER-OPS",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "soc-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.20.1"
+                    },
+                    {
+                      "node": "core",
+                      "prefix": "198.51.100.0/24",
+                      "next_hop": "10.77.254.2"
+                    }
+                  ]
+                }
+              ],
+              "reply": [
+                {
+                  "disposition": "DENIED_OUT",
+                  "nodes": [
+                    "partner-portal",
+                    "edge-fw"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "DMZ-IN",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    },
+                    {
+                      "node": "edge-fw",
+                      "name": "RETURN-TEST",
+                      "action": "DENIED",
+                      "direction": "EGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "partner-portal",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "198.51.100.1"
+                    },
+                    {
+                      "node": "edge-fw",
+                      "prefix": "10.77.20.0/24",
+                      "next_hop": "10.77.254.1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "next_hop": {
+            "packet_tracker": "10.77.254.2",
+            "batfish": [
+              "10.77.254.2"
+            ],
+            "agreed": true
+          },
+          "reply_next_hop": {
+            "packet_tracker": "10.77.254.1",
+            "batfish": [
+              "10.77.254.1"
+            ],
+            "agreed": true
+          }
+        },
+        {
+          "id": "external-partner",
+          "expected": "delivered",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "delivered",
+            "paths": {
+              "forward": [
+                "ext-01",
+                "edge-fw",
+                "partner-portal"
+              ],
+              "reply": [
+                "partner-portal",
+                "edge-fw",
+                "ext-01"
+              ]
+            },
+            "reason": {},
+            "stage": "reply"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "ext-01",
+                    "edge-fw",
+                    "partner-portal"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "EXTERNAL-IN",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "ext-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "203.0.113.1"
+                    }
+                  ]
+                }
+              ],
+              "reply": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "partner-portal",
+                    "edge-fw",
+                    "ext-01"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "DMZ-IN",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "partner-portal",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "198.51.100.1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "elapsed_ms": 1131.44
+    },
+    {
+      "name": "partner-reply-stale-route",
+      "parsed": {
+        "HOST": 34,
+        "CISCO_IOS": 13
+      },
+      "checks": [
+        {
+          "id": "soc-partner",
+          "expected": "unreachable",
+          "status": "inconclusive",
+          "packet_tracker": {
+            "outcome": "unreachable",
+            "paths": {
+              "forward": [
+                "soc-01",
+                "core",
+                "edge-fw",
+                "partner-portal"
+              ],
+              "reply": [
+                "partner-portal",
+                "edge-fw"
+              ]
+            },
+            "reason": {
+              "code": "next_hop_missing",
+              "device": "EDGE-FW",
+              "next_hop": "10.77.254.22"
+            },
+            "stage": "reply"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "soc-01",
+                    "core",
+                    "edge-fw",
+                    "partner-portal"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "PARTNER-OPS",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "soc-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.20.1"
+                    },
+                    {
+                      "node": "core",
+                      "prefix": "198.51.100.0/24",
+                      "next_hop": "10.77.254.2"
+                    }
+                  ]
+                }
+              ],
+              "reply": [
+                {
+                  "disposition": "INSUFFICIENT_INFO",
+                  "nodes": [
+                    "partner-portal",
+                    "edge-fw"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "DMZ-IN",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "partner-portal",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "198.51.100.1"
+                    },
+                    {
+                      "node": "edge-fw",
+                      "prefix": "10.77.20.0/24",
+                      "next_hop": "10.77.254.22"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "next_hop": {
+            "packet_tracker": "10.77.254.2",
+            "batfish": [
+              "10.77.254.2"
+            ],
+            "agreed": true
+          },
+          "reply_next_hop": {
+            "packet_tracker": "10.77.254.22",
+            "batfish": [
+              "10.77.254.22"
+            ],
+            "agreed": true
+          }
+        },
+        {
+          "id": "external-partner",
+          "expected": "delivered",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "delivered",
+            "paths": {
+              "forward": [
+                "ext-01",
+                "edge-fw",
+                "partner-portal"
+              ],
+              "reply": [
+                "partner-portal",
+                "edge-fw",
+                "ext-01"
+              ]
+            },
+            "reason": {},
+            "stage": "reply"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "ext-01",
+                    "edge-fw",
+                    "partner-portal"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "EXTERNAL-IN",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "ext-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "203.0.113.1"
+                    }
+                  ]
+                }
+              ],
+              "reply": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "partner-portal",
+                    "edge-fw",
+                    "ext-01"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "DMZ-IN",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "partner-portal",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "198.51.100.1"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "elapsed_ms": 1277.28
+    },
+    {
+      "name": "partner-reply-alternate",
+      "parsed": {
+        "HOST": 34,
+        "CISCO_IOS": 13
+      },
+      "checks": [
+        {
+          "id": "soc-partner",
+          "expected": "delivered",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "delivered",
+            "paths": {
+              "forward": [
+                "soc-01",
+                "core",
+                "edge-fw",
+                "partner-portal"
+              ],
+              "reply": [
+                "partner-portal",
+                "edge-fw",
+                "core",
+                "soc-01"
+              ]
+            },
+            "reason": {},
+            "stage": "reply"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "soc-01",
+                    "core",
+                    "edge-fw",
+                    "partner-portal"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "PARTNER-OPS",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "soc-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.20.1"
+                    },
+                    {
+                      "node": "core",
+                      "prefix": "198.51.100.0/24",
+                      "next_hop": "10.77.254.2"
+                    }
+                  ]
+                }
+              ],
+              "reply": [
+                {
+                  "disposition": "ACCEPTED",
+                  "nodes": [
+                    "partner-portal",
+                    "edge-fw",
+                    "core",
+                    "soc-01"
+                  ],
+                  "filters": [
+                    {
+                      "node": "edge-fw",
+                      "name": "DMZ-IN",
+                      "action": "PERMITTED",
+                      "direction": "INGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "partner-portal",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "198.51.100.1"
+                    },
+                    {
+                      "node": "edge-fw",
+                      "prefix": "10.77.20.0/24",
+                      "next_hop": "10.77.254.17"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "next_hop": {
+            "packet_tracker": "10.77.254.2",
+            "batfish": [
+              "10.77.254.2"
+            ],
+            "agreed": true
+          },
+          "reply_next_hop": {
+            "packet_tracker": "10.77.254.17",
+            "batfish": [
+              "10.77.254.17"
+            ],
+            "agreed": true
+          }
+        },
+        {
+          "id": "hr-finance",
+          "expected": "denied",
+          "status": "agreed",
+          "packet_tracker": {
+            "outcome": "denied",
+            "paths": {
+              "forward": [
+                "hr-01",
+                "core"
+              ],
+              "reply": []
+            },
+            "reason": {
+              "code": "acl_out_denied",
+              "device": "CORE",
+              "interface": "g0/0.60"
+            },
+            "stage": "forward"
+          },
+          "batfish": [
+            {
+              "forward": [
+                {
+                  "disposition": "DENIED_OUT",
+                  "nodes": [
+                    "hr-01",
+                    "core"
+                  ],
+                  "filters": [
+                    {
+                      "node": "core",
+                      "name": "FINANCE-APPLICATION",
+                      "action": "DENIED",
+                      "direction": "EGRESS_FILTER"
+                    }
+                  ],
+                  "static_routes": [
+                    {
+                      "node": "hr-01",
+                      "prefix": "0.0.0.0/0",
+                      "next_hop": "10.77.50.1"
+                    }
+                  ]
+                }
+              ],
+              "reply": []
+            }
+          ]
+        }
+      ],
+      "elapsed_ms": 1275.34
+    }
+  ],
+  "checks": 21,
+  "agreed": 19,
+  "inconclusive": 2,
+  "disagreed": 0,
+  "analyzer_peak_rss_mib": 992.09,
+  "elapsed_ms": 16528.91
+}

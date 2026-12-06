@@ -1,95 +1,39 @@
-/* Native desktop learning activity window: responsive, keyboard accessible. */
-#mainToolbar #savePktBtn,#mainToolbar #activityBtn{
- min-width:76px;border:1px solid #1d90b1;
- border-radius:7px;background:linear-gradient(#165b7d,#08314d);
- color:#eafbff;font-size:11px;font-weight:600;white-space:nowrap;
-}
+/* Activity toolbar and independent, resizable desktop document. */
+#mainToolbar #savePktBtn,#mainToolbar #activityBtn{min-width:76px;border:1px solid #1d90b1;border-radius:7px;background:linear-gradient(#165b7d,#08314d);color:#eafbff;font-size:11px;font-weight:600;white-space:nowrap}
 #mainToolbar #activityBtn[hidden]{display:none!important}
-#ptActivity{
- position:fixed;inset:0;margin:auto;
- width:min(1110px,calc(100vw - 42px));
- height:min(760px,calc(100dvh - 38px));
- max-height:calc(100dvh - 32px);
- border:1px solid #26b5cd;border-radius:12px;padding:0;
- background:linear-gradient(#0b3047,#031522);color:#e5f7ff;
- box-shadow:0 18px 80px #0008;overflow:hidden;
- font:13px/1.5 Arial,Helvetica,sans-serif;
-}
-#ptActivity::backdrop{background:#00101dc7}
-#ptActivity[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr)}
-#ptActivity .pt-activity-header{
- display:flex;align-items:center;justify-content:space-between;gap:12px;
- padding:12px 16px;border-bottom:1px solid #246782;
- background:linear-gradient(#12506b,#06243b);
-}
-#ptActivity .pt-activity-header strong{font-size:16px;overflow-wrap:anywhere}
-#ptActivity .pt-activity-header small{display:block;color:#b3ccdf}
-#ptActivity #ptActivityClose{
- display:grid;place-items:center;width:30px;height:30px;flex:0 0 auto;
- border:1px solid #34819c;border-radius:7px;background:#0b3854;color:#fff;
- font-size:20px;
-}
-#ptActivity .pt-activity-counts{
- display:flex;flex-wrap:wrap;gap:7px 20px;padding:7px 16px;
- border-bottom:1px solid #16475e;font-size:11px;color:#c9e5f2;
-}
-#ptActivity .pt-activity-body{
- display:grid;grid-template-columns:minmax(160px,250px) minmax(0,1fr);
- min-height:0;overflow:hidden;
-}
-#ptActivity #ptActivityPages{
- display:flex;flex-direction:column;align-items:stretch;gap:5px;
- min-width:0;min-height:0;padding:10px;overflow-y:auto;
- border-right:1px solid #285b73;scrollbar-width:thin;
-}
-#ptActivity #ptActivityPages button{
- min-width:0;min-height:30px;text-align:left;padding:7px 9px;
- border:1px solid #285b73;border-radius:6px;background:#0b3049;
- color:#ddf1fa;overflow-wrap:anywhere;
-}
-#ptActivity #ptActivityPages button.active{
- background:#115c77;border-color:#56d6ef;color:#fff;font-weight:700;
-}
-#ptActivity .pt-activity-reading{
- display:flex;flex-direction:column;min-width:0;min-height:0;
- padding:14px 18px;gap:8px;overflow:hidden;
-}
-#ptActivity #ptActivityHeading{
- margin:0;padding:0 0 7px;border-bottom:1px solid #285873;
- font-size:17px;line-height:1.3;overflow-wrap:anywhere;
-}
-#ptActivity #ptActivityText{
- flex:1 1 auto;min-width:0;min-height:60px;overflow:auto;
- margin:0;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;
- background:#f6f9fc;color:#172632;border:1px solid #6ea3b5;border-radius:6px;
- font:13px/1.6 Arial,Helvetica,sans-serif;scrollbar-width:thin;
-}
-#ptActivity .pt-activity-reviewed{
- display:flex;align-items:center;gap:9px;font-size:12px;
-}
-#ptActivity .pt-activity-actions{display:flex;flex-wrap:wrap;gap:7px}
-#ptActivity .pt-activity-actions button{
- min-height:30px;padding:5px 12px;
- border:1px solid #337893;border-radius:6px;
- background:linear-gradient(#125575,#0a304a);color:#f1fbff;
-}
-#ptActivity .pt-activity-actions button:disabled{opacity:.35}
-#ptActivity #ptActivityCaution{margin:0;color:#eac78d;font-size:11px;line-height:1.45}
-#ptActivity button:focus-visible,#ptActivity input:focus-visible{
- outline:2px solid #b6faff;outline-offset:2px;
-}
-@media(max-width:680px){
- #ptActivity{width:calc(100vw - 14px);height:calc(100dvh - 14px)}
- #ptActivity .pt-activity-body{grid-template-columns:minmax(0,1fr);grid-template-rows:110px minmax(0,1fr)}
- #ptActivity #ptActivityPages{
-  flex-direction:row;overflow-x:auto;overflow-y:hidden;
-  border-right:0;border-bottom:1px solid #285b73;padding:6px;
- }
- #ptActivity #ptActivityPages button{
-  flex:0 0 130px;max-height:96px;font-size:11px;
- }
- #ptActivity .pt-activity-reading{padding:8px;gap:5px}
- #ptActivity #ptActivityHeading{font-size:13px}
- #ptActivity #ptActivityText{padding:8px;font-size:11px}
- #ptActivity .pt-activity-counts{font-size:10px;gap:5px 8px}
-}
+#mainToolbar #activityBtn[aria-expanded="true"]{border-color:#73dceb;background:#145b72}
+.pt-activity-window{margin:0;background:#f4f7fa;color:#23384a;font:14px/1.5 system-ui,Arial,sans-serif}
+.pt-activity-window *{box-sizing:border-box}
+.pt-activity-window button,.pt-activity-window input{font:inherit}
+#ptActivity{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100vh;min-height:360px}
+.pt-activity-header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 24px;background:#102e46;color:#f3f9ff}
+.pt-activity-header h1{font-size:clamp(17px,2.7vw,23px);line-height:1.25;margin:3px 0;overflow-wrap:anywhere}
+.pt-eyebrow{font-size:10px;font-weight:700;letter-spacing:1.6px;color:#87cadd}
+.pt-activity-header small{font-size:11px;color:#b7cddd}
+#ptActivityClose{flex:none;color:#eaf7ff;background:#1b425c;border:1px solid #53728a;padding:7px 13px;border-radius:6px}
+.pt-activity-counts{display:grid;grid-template-columns:1fr 1fr 1.35fr;background:#fff;border-bottom:1px solid #d5dfe7;padding:12px 24px;gap:18px}
+.pt-activity-counts small{display:block;font-size:11px;color:#596c7d}
+.pt-activity-counts strong{font-size:15px;color:#173d54}
+#ptActivityMeter{display:block;width:100%;max-width:240px;height:7px;margin:6px 0 0;accent-color:#16788e}
+.pt-activity-body{display:grid;grid-template-columns:minmax(175px,26%) minmax(0,1fr);min-height:0}
+#ptActivityPages{display:flex;flex-direction:column;gap:5px;overflow:auto;padding:13px 10px;border-right:1px solid #d5dfe7;background:#edf2f6;scrollbar-width:thin}
+#ptActivityPages button{display:flex;justify-content:space-between;gap:6px;flex:none;width:100%;border:1px solid transparent;border-radius:6px;background:transparent;color:#344b5e;padding:9px 10px;text-align:left;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+#ptActivityPages button:hover{background:#e0e9ef}
+#ptActivityPages button.active{background:#fff;border-color:#8ebfce;color:#114b62;font-weight:700;box-shadow:inset 3px 0 #1b879c}
+.pt-section-mark{color:#17744d;flex:none}
+.pt-activity-reading{display:flex;flex-direction:column;min-width:0;min-height:0;padding:18px 22px 12px;gap:9px;overflow:auto;background:#fff}
+.pt-reading-label{font-size:11px;font-weight:650;letter-spacing:.4px;color:#61798b}
+#ptActivityHeading{margin:0;font-size:18px;line-height:1.35;color:#18394e;overflow-wrap:anywhere}
+#ptActivityText{flex:1 1 auto;min-height:96px;overflow:auto;margin:0;padding:14px 15px;border:1px solid #d8e1e8;border-radius:7px;background:#f8fafc;color:#243b4c;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.75 system-ui,Arial,sans-serif;scrollbar-width:thin}
+.pt-activity-reviewed{display:flex;align-items:center;gap:7px;font-size:12px;color:#40566b}
+.pt-activity-reviewed input{accent-color:#147d91;width:16px;height:16px}
+.pt-activity-actions{display:flex;flex-wrap:wrap;gap:8px}
+.pt-activity-actions button{border:1px solid #b8cbd8;border-radius:6px;background:#f6f9fb;color:#23465b;padding:8px 14px;font-weight:600}
+#ptActivityCheck{margin-left:auto;background:#11677d;color:white;border-color:#11677d}
+.pt-activity-window button{cursor:pointer}
+.pt-activity-window button:disabled{opacity:.45;cursor:default}
+.pt-activity-window button:focus-visible,.pt-activity-window input:focus-visible,#ptActivityText:focus-visible{outline:2px solid #167e95;outline-offset:2px}
+#ptActivityStatus{margin:0;min-height:18px;font-size:12px;color:#176749}
+#ptActivityStatus.error{color:#a62b28}
+#ptActivityCaution{margin:0;color:#657785;font-size:11px;line-height:1.4}
+@media(max-width:620px){.pt-activity-header{padding:13px 15px}.pt-activity-counts{padding:10px 15px;gap:8px}.pt-activity-counts strong{font-size:12px}.pt-activity-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}#ptActivityPages{flex-direction:row;max-height:86px;border-right:0;border-bottom:1px solid #d5dfe7;padding:6px}#ptActivityPages button{width:132px;min-width:132px}.pt-activity-reading{padding:12px;gap:6px}#ptActivityText{padding:10px;font-size:13px}#ptActivityHeading{font-size:16px}}

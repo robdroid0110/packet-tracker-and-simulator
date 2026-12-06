@@ -1,0 +1,106 @@
+{
+  "modeled": {
+    "baseline_status": 200,
+    "denied": {
+      "code": "acl_in_denied",
+      "device": "GATEWAY",
+      "interface": "g0/0",
+      "stage": "forward"
+    },
+    "restored_status": 200,
+    "availability": {
+      "stale_next_hop": {
+        "code": "next_hop_missing",
+        "device": "GATEWAY",
+        "next_hop": "198.51.100.99",
+        "stage": "forward"
+      },
+      "route_restored": 200,
+      "link_down": {
+        "code": "no_route",
+        "device": "GATEWAY",
+        "stage": "forward"
+      },
+      "link_restored": 200
+    },
+    "reply": {
+      "denied": {
+        "code": "acl_out_denied",
+        "device": "GATEWAY",
+        "interface": "g0/0",
+        "stage": "reply"
+      },
+      "restored": 200,
+      "stale_next_hop": {
+        "code": "next_hop_missing",
+        "device": "GATEWAY",
+        "next_hop": "192.0.2.99",
+        "stage": "reply"
+      },
+      "route_restored": 200
+    }
+  },
+  "linux": {
+    "baseline": {
+      "status": 200,
+      "body": "isolated HTTP service"
+    },
+    "denied": {
+      "status": null,
+      "outcome": "timeout"
+    },
+    "restored": {
+      "status": 200,
+      "body": "isolated HTTP service"
+    },
+    "drop_counter": 1,
+    "availability": {
+      "stale_next_hop": {
+        "status": null,
+        "outcome": "timeout",
+        "selected_gateway": "198.51.100.99"
+      },
+      "route_restored": {
+        "status": 200,
+        "body": "isolated HTTP service"
+      },
+      "link_down": {
+        "status": null,
+        "outcome": "unreachable",
+        "interface": "pt-gateway-b",
+        "admin_up": false
+      },
+      "link_restored": {
+        "status": 200,
+        "body": "isolated HTTP service"
+      }
+    },
+    "reply": {
+      "denied": {
+        "status": null,
+        "outcome": "timeout"
+      },
+      "drop_counter": 1,
+      "restored": {
+        "status": 200,
+        "body": "isolated HTTP service"
+      },
+      "stale_next_hop": {
+        "status": null,
+        "outcome": "timeout",
+        "selected_gateway": "192.0.2.99"
+      },
+      "route_restored": {
+        "status": 200,
+        "body": "isolated HTTP service"
+      }
+    },
+    "router_interfaces": [
+      "lo",
+      "pt-gateway-a",
+      "pt-gateway-b"
+    ],
+    "router_peak_rss_kib": 26560
+  },
+  "elapsed_ms": 3632.0
+}

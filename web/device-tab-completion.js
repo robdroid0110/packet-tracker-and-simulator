@@ -4,6 +4,12 @@
   'use strict';
 
   const pcCommands = ['ipconfig', 'arp -a', 'ping', 'tracert', 'traceroute', 'help'];
+  const hostRuntimeCommands = ['curl', 'cat', 'write', 'nslookup'];
+  const serverRuntimeCommands = [
+    'http-service status', 'http-service start', 'http-service stop',
+    'http-service log', 'http-service publish',
+    'dns-service status', 'dns-service start', 'dns-service stop', 'dns-service log'
+  ];
   const agentCommands = [
     'help', 'capabilities', 'show', 'show interfaces', 'show routes',
     'show topology', 'show links', 'show vlans', 'show arp',
@@ -99,7 +105,9 @@
         result = await response.json();
         if (!response.ok || !result.ok) throw Error(result.error || 'Completion unavailable');
       } else if (kind === 'pcCmdIn') {
-        result = localComplete(value, cursor, pcCommands);
+        const commands = [...pcCommands, ...hostRuntimeCommands];
+        if (state.devices[selected]?.kind === 'server') commands.push(...serverRuntimeCommands);
+        result = localComplete(value, cursor, commands);
       } else {
         const deviceNames = Object.keys(state.devices || {});
         result = localComplete(value, cursor, agentCommands, deviceNames);
