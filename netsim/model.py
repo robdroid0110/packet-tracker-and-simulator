@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass, field, asdict
 from copy import deepcopy
 from contextlib import contextmanager
@@ -13,6 +14,7 @@ import math
 import random
 import re
 from typing import Dict, Iterable, List, Optional, Set, Tuple
+from . import forwarding_evidence
 from .modules import MODULE_TYPES, slots_for, interfaces_for
 
 
@@ -156,6 +158,17 @@ class HttpTransitError(LabError):
 
     def result(self):
         return {"ok": False, "error": str(self), "resolved_ip": self.address, "reason": self.reason}
+
+
+@dataclass
+class _ForwardingView:
+    lab: NetworkLab
+    links: Dict[Tuple[str, str], Link]
+    trees: dict = field(default_factory=dict)
+    carrier: dict = field(default_factory=dict)
+    vlan_ports: dict = field(default_factory=dict)
+    paths: dict = field(default_factory=dict)
+    address_owners: dict = field(default_factory=dict)
 
 
 # This context is intentionally external to NetworkLab: saved labs, snapshots,
@@ -649,7 +662,7 @@ class NetworkLab:
         before = service_enabled(d, "dns")
         d.dns_enabled = bool(enabled)
         service = d.config.get("services", {}).get("dns")
-        if service is not None:
+        if isinstance(service, dict):
             service["enabled"] = d.dns_enabled
         service_changed(self, d, "dns", before, d.dns_enabled)
 
@@ -722,18 +735,26 @@ class NetworkLab:
     @_scoped_forwarding
     def _transit(self, source: str, target_ip: str, protocol: str, source_port: Optional[int] = 1025, destination_port: Optional[int] = None, *, diagnostic: Optional[dict] = None) -> Tuple[bool, List[str], List[str]]:
         d = self._device(source)
+        observed = forwarding_evidence.transit(self, source, target_ip, protocol, source_port, destination_port)
         if diagnostic is not None:
             diagnostic.pop("failed_route", None)
         if not d.powered:
+            if observed is not None:
+                forwarding_evidence.hop(observed, "forward", source, None, target_ip)["failure"] = "source_power_off"
             if diagnostic is not None:
                 diagnostic.update(stage="source", reason={"code":"source_power_off","device":source})
             return False, [source, "power-off"], []
         origin_ip = self._source_ip_for_destination(source, target_ip)
         if origin_ip is None:
+            if observed is not None:
+                forwarding_evidence.hop(observed, "forward", source, None, target_ip)["failure"] = "no_source_route"
             if diagnostic is not None:
                 diagnostic.update(stage="source", reason={"code":"no_source_route","device":source})
             return False, [source, "no-route"], []
         meta = {"translated_source": origin_ip, "final_destination": target_ip,"source_port":source_port,"destination_port":destination_port}
+        if observed is not None:
+            observed["source_ip"] = origin_ip
+            meta["_forwarding_evidence"] = (observed, "forward")
         if diagnostic is not None:
             diagnostic.update(stage="forward", hops=[], reason=None)
             meta["_diagnostic"] = diagnostic
@@ -746,6 +767,8 @@ class NetworkLab:
         reply_src = meta.get("final_destination", target_ip)
         reply_dst = meta.get("translated_source", origin_ip)
         reply_meta = {"source_port":meta.get("destination_port",destination_port),"destination_port":source_port}
+        if observed is not None:
+            reply_meta["_forwarding_evidence"] = (observed, "reply")
         if diagnostic is not None:
             diagnostic.update(stage="reply", hops=[], reason=None)
             reply_meta["_diagnostic"] = diagnostic
@@ -1248,10 +1271,10 @@ class NetworkLab:
     def link_operational(self, link: Link) -> bool:
         from .hardware import physical_status
         current = _forwarding_context.get()
-        if current is None or current[0] is not self:
+        if current is None or current.lab is not self:
             return physical_status(self, link)[0]
         key = id(link)
-        carrier = current[3]
+        carrier = current.carrier
         if key not in carrier:
             carrier[key] = physical_status(self, link)[0]
         return carrier[key]
@@ -1292,7 +1315,7 @@ class NetworkLab:
         access needs external synchronization, as it did before this cache.
         """
         current = _forwarding_context.get()
-        if current is not None and current[0] is self:
+        if current is not None and current.lab is self:
             yield
             return
         links = {}
@@ -1300,9 +1323,8 @@ class NetworkLab:
             for endpoint in link.endpoints():
                 # Match the original first-link behavior even for malformed labs.
                 links.setdefault(endpoint, link)
-        # Derived spanning trees, carrier checks and per-VLAN port eligibility
-        # belong to this synchronous topology evaluation only.
-        token = _forwarding_context.set((self, links, {}, {}, {}))
+        # Keep all derived forwarding lookups within this unchanged topology.
+        token = _forwarding_context.set(_ForwardingView(self, links))
         try:
             yield
         finally:
@@ -1311,8 +1333,8 @@ class NetworkLab:
     def link_for(self, device: str, iface: str) -> Optional[Link]:
         endpoint = self._physical_endpoint(device, iface)
         current = _forwarding_context.get()
-        if current is not None and current[0] is self:
-            return current[1].get(endpoint)
+        if current is not None and current.lab is self:
+            return current.links.get(endpoint)
         for link in self.links:
             if endpoint in link.endpoints():
                 return link
@@ -1578,23 +1600,39 @@ class NetworkLab:
         if direction == "in": p.ip_access_group_in = None if acl is None else str(acl)
         else: p.ip_access_group_out = None if acl is None else str(acl)
 
-    def acl_permits(self, device: str, acl: str, src: str, dst: str, protocol: str = "ip", source_port=None, destination_port=None) -> bool:
+    def acl_permits(self, device: str, acl: str, src: str, dst: str, protocol: str = "ip",
+                    source_port=None, destination_port=None, *, evidence=None) -> bool:
         d=self._device(device); rules=d.acls.get(str(acl))
-        if rules is None: return True
+        if rules is None:
+            if evidence is not None:
+                evidence.update(action="permit", match="missing_acl")
+            return True
         sip,dip=IPv4Address(src),IPv4Address(dst); protocol=protocol.lower()
         for r in sorted(rules,key=lambda x:x.sequence):
             if r.protocol not in {"ip", protocol}: continue
             if sip not in IPv4Network(r.src) or dip not in IPv4Network(r.dst): continue
             from .acl_ports import matches
             if not matches(r.source_port,source_port) or not matches(r.destination_port,destination_port):continue
+            if evidence is not None:
+                evidence.update(action=r.action, match="rule", rule=vars(r).copy())
             return r.action == "permit"
+        if evidence is not None:
+            evidence.update(action="deny", match="implicit")
         return False  # IOS implicit deny
 
-    def _acl_interface_permits(self, device: str, iface: Optional[str], direction: str, src: str, dst: str, protocol: str, source_port=None, destination_port=None) -> bool:
+    def _acl_interface_permits(self, device: str, iface: Optional[str], direction: str, src: str, dst: str,
+                               protocol: str, source_port=None, destination_port=None, *, filters=None) -> bool:
         if not iface: return True
         p=self._iface(device,iface)
         acl=p.ip_access_group_in if direction == "in" else p.ip_access_group_out
-        return True if not acl else self.acl_permits(device,acl,src,dst,protocol,source_port,destination_port)
+        if not acl:
+            return True
+        evidence = None
+        if filters is not None:
+            evidence = {"interface": iface, "direction": direction, "acl": acl, "source": src, "destination": dst,
+                        "protocol": protocol, "source_port": source_port, "destination_port": destination_port}
+            filters.append(evidence)
+        return self.acl_permits(device, acl, src, dst, protocol, source_port, destination_port, evidence=evidence)
 
     def set_nat_role(self, device: str, iface: str, role: Optional[str]) -> None:
         d=self._device(device)
@@ -1984,8 +2022,8 @@ class NetworkLab:
         if not self._switch_link_base_allows_vlan(switch, iface, vlan):
             return "disabled"
         current = _forwarding_context.get()
-        if current is not None and current[0] is self:
-            trees = current[2]
+        if current is not None and current.lab is self:
+            trees = current.trees
             if vlan not in trees:
                 trees[vlan] = self.spanning_tree(vlan)
             st = trees[vlan]
@@ -2029,10 +2067,10 @@ class NetworkLab:
 
     def _port_allows_vlan(self, dev: str, iface: str, vlan: int) -> bool:
         current = _forwarding_context.get()
-        if current is None or current[0] is not self:
+        if current is None or current.lab is not self:
             return self._check_port_vlan(dev, iface, vlan)
         key = (dev, iface, vlan)
-        ports = current[4]
+        ports = current.vlan_ports
         if key not in ports:
             ports[key] = self._check_port_vlan(dev, iface, vlan)
         return ports[key]
@@ -2059,15 +2097,26 @@ class NetworkLab:
 
     @_scoped_forwarding
     def l2_path(self, start: Tuple[str, str], goal: Tuple[str, str]) -> Optional[List[Tuple[str, str]]]:
+        current = _forwarding_context.get()
+        if current is None or current.lab is not self:
+            return self._find_l2_path(start, goal)
+        key = (start, goal)
+        if key not in current.paths:
+            path = self._find_l2_path(start, goal)
+            current.paths[key] = tuple(path) if path is not None else None
+        path = current.paths[key]
+        return list(path) if path is not None else None
+
+    def _find_l2_path(self, start: Tuple[str, str], goal: Tuple[str, str]) -> Optional[List[Tuple[str, str]]]:
         self._iface(*start); self._iface(*goal)
         vlan = self.infer_vlan(start)
         if self.infer_vlan(goal) != vlan:
             return None
-        queue = [start]
+        queue = deque([start])
         seen = {start}
         previous: Dict[Tuple[str, str], Optional[Tuple[str, str]]] = {start: None}
         while queue:
-            cur = queue.pop(0)
+            cur = queue.popleft()
             if cur == goal:
                 path: List[Tuple[str, str]] = []
                 node: Optional[Tuple[str, str]] = cur
@@ -2121,6 +2170,14 @@ class NetworkLab:
 
     def owner_of_ip(self, ip: str) -> Optional[Tuple[str, str]]:
         target = IPv4Address(ip)
+        current = _forwarding_context.get()
+        if current is None or current.lab is not self:
+            return self._find_ip_owner(target)
+        if target not in current.address_owners:
+            current.address_owners[target] = self._find_ip_owner(target)
+        return current.address_owners[target]
+
+    def _find_ip_owner(self, target: IPv4Address) -> Optional[Tuple[str, str]]:
         for d in self.devices.values():
             for iface in d.interfaces.values():
                 if iface.ip and iface.ipv4.ip == target:
@@ -2183,10 +2240,15 @@ class NetworkLab:
     def _forward(self, device: str, dst: str, visited: Set[str], trace: List[str], src: Optional[str] = None, protocol: str = "ip", incoming_iface: Optional[str] = None, meta: Optional[dict] = None) -> Tuple[bool, List[str]]:
         if meta is None: meta={}
         diagnostic = meta.get("_diagnostic")
+        capture = meta.get("_forwarding_evidence")
+        step = forwarding_evidence.hop(*capture, device, incoming_iface, dst) if capture is not None else None
+        filters = step["filters"] if step is not None else None
         if diagnostic is not None:
             diagnostic["hops"].append(device)
         def fail(code: str, marker: str, *, failed_route: Optional[Route] = None,
                  attached_endpoint: Optional[Tuple[str, str]] = None, **details) -> Tuple[bool, List[str]]:
+            if step is not None:
+                step["failure"] = code
             if diagnostic is not None:
                 if attached_endpoint is not None:
                     from .interface_evidence import failed_attachment
@@ -2204,7 +2266,9 @@ class NetworkLab:
         trace = trace + [device]
         d = self._device(device)
         # Inbound ACL sees the packet as it arrived on the interface.
-        if src and incoming_iface and d.kind == "router" and not self._acl_interface_permits(device, incoming_iface, "in", src, dst, protocol,meta.get("source_port"),meta.get("destination_port")):
+        if src and incoming_iface and d.kind == "router" and not self._acl_interface_permits(
+                device, incoming_iface, "in", src, dst, protocol, meta.get("source_port"),
+                meta.get("destination_port"), filters=filters):
             return fail("acl_in_denied", f"ACL-in-deny({incoming_iface})", interface=incoming_iface)
         # Translate an outside destination before the route lookup.
         if d.kind == "router":
@@ -2218,23 +2282,33 @@ class NetworkLab:
             if not host_permits(d,src,dst,protocol):return fail("host_firewall_denied", "host-firewall-deny")
         owner = self.owner_of_ip(dst)
         if owner and owner[0] == device:
+            if step is not None:
+                step.update(destination=dst, delivered=True)
             meta["final_owner"]=device; meta["final_destination"]=dst
             return True, trace
         if d.kind=="router" and incoming_iface is not None and "ttl" in meta:
             meta["ttl"]-=1
             if meta["ttl"]<=0:return fail("ttl_expired", "TTL-expired")
         route = self.route_for(device, dst)
+        if step is not None:
+            step["destination"] = dst
+            if route is not None:
+                step["route"] = vars(route).copy()
         if not route:
             return fail("no_route", "no-route")
         if route.source == "connected":
             out_if = self._iface(device, route.interface)
+            if step is not None:
+                step["egress"] = out_if.name
             if d.kind == "router":
                 from .port_forwarding import outbound
                 src=outbound(d,src,dst,protocol,meta)
                 new_src=self._nat_outbound(device,incoming_iface,out_if.name,src,dst,protocol)
                 if new_src != src:
                     src=new_src; meta["translated_source"]=src
-            if src and d.kind == "router" and not self._acl_interface_permits(device, out_if.name, "out", src, dst, protocol,meta.get("source_port"),meta.get("destination_port")):
+            if src and d.kind == "router" and not self._acl_interface_permits(
+                    device, out_if.name, "out", src, dst, protocol, meta.get("source_port"),
+                    meta.get("destination_port"), filters=filters):
                 return fail("acl_out_denied", f"ACL-out-deny({out_if.name})", interface=out_if.name)
             target = self.owner_of_ip(dst)
             if not target:
@@ -2257,13 +2331,17 @@ class NetworkLab:
         for iface in d.interfaces.values():
             if self._iface_effective_up(device, iface.name) and iface.ip and IPv4Address(next_hop) in iface.ipv4.network:
                 if self.l2_reachable((device, iface.name), nh_owner):
+                    if step is not None:
+                        step["egress"] = iface.name
                     if d.kind == "router":
                         from .port_forwarding import outbound
                         src=outbound(d,src,dst,protocol,meta)
                         new_src=self._nat_outbound(device,incoming_iface,iface.name,src,dst,protocol)
                         if new_src != src:
                             src=new_src; meta["translated_source"]=src
-                    if src and d.kind == "router" and not self._acl_interface_permits(device, iface.name, "out", src, dst, protocol,meta.get("source_port"),meta.get("destination_port")):
+                    if src and d.kind == "router" and not self._acl_interface_permits(
+                            device, iface.name, "out", src, dst, protocol, meta.get("source_port"),
+                            meta.get("destination_port"), filters=filters):
                         return fail("acl_out_denied", f"ACL-out-deny({iface.name})", interface=iface.name)
                     self._learn_l2_exchange((device, iface.name), nh_owner, str(iface.ipv4.ip), next_hop)
                     return self._forward(nh_owner[0], dst, visited, trace, src, protocol, nh_owner[1], meta)
@@ -2272,14 +2350,21 @@ class NetworkLab:
 
     # ---------- persistence ----------
     def to_dict(self) -> dict:
-        light_cache={}
+        from .hardware import lights, physical_status
+
+        links = []
+        light_cache = {}
+        with self._forwarding_scope():
+            for link in self.links:
+                up, reason = physical_status(self, link)
+                links.append({**asdict(link), "lights": lights(self, link, light_cache),
+                              "up": up, "status": reason})
         return {
             "workspace_tools":deepcopy(self.workspace_tools),
             "activity":deepcopy(self.activity),
             "version": 1,
             "devices": {name: self._device_to_dict(d) for name, d in self.devices.items()},
-            "links": [{**asdict(l), "lights":__import__("netsim.hardware",fromlist=["lights"]).lights(self,l,light_cache),"up": self.link_operational(l),
-                       "status": self.link_status(l)["reason"]} for l in self.links],
+            "links": links,
             "notes": {name: dict(note) for name, note in self.notes.items()},
             "clusters": {key: {"id":c["id"],"name":c["name"],"devices":list(c["devices"]),"parent":c["parent"]} for key,c in self.clusters.items()},
             "physical_locations": {key:dict(loc) for key,loc in self.physical_locations.items()},

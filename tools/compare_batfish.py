@@ -3,14 +3,17 @@
 
 import argparse
 from copy import deepcopy
+from hashlib import sha256
 from importlib.metadata import version
 import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from threading import Thread
 from time import monotonic, perf_counter, sleep
 from urllib.error import URLError
 from urllib.request import ProxyHandler, build_opener
@@ -19,10 +22,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from netsim.batfish_snapshot import snapshot_files
-from netsim import enterprise_reference as reference
+from netsim import change_analysis, enterprise_reference as reference, forwarding_evidence
 
 
-SOURCE_PORT = 49152
+SOURCE_PORT = 1025
 BASE_URL = "http://127.0.0.1:9996"
 FLOW_LIMIT = 16
 JAVA_HEAP_MIB = 768
@@ -57,6 +60,11 @@ def plans(lab, inventory):
     reply_stale.add_static_route(reference.FIREWALL, reference.subnet(20), next_hop="10.77.254.22")
     reply_alternate = deepcopy(lab)
     reply_alternate.add_static_route(reference.FIREWALL, reference.subnet(20), next_hop="10.77.254.17")
+    direct_reply = deepcopy(alternate)
+    direct_reply.add_static_route(reference.MAINTENANCE_RELAY, reference.subnet(20), next_hop="10.77.254.17")
+    relay_reply = deepcopy(direct_reply)
+    relay_reply.add_static_route(reference.FIREWALL, reference.subnet(20), next_hop="10.77.254.19")
+    portal_controls = [("soc-partner", "delivered"), ("external-partner", "delivered")]
     return (
         ("baseline", lab, [(name, "denied" if name == "hr-finance" else "delivered") for name in ENTERPRISE_FLOWS]),
         ("management-acl", policy, [("soc-management", "denied"), ("it-management", "delivered")]),
@@ -66,6 +74,8 @@ def plans(lab, inventory):
         ("partner-reply-acl", reply_acl, [("soc-partner", "denied"), ("external-partner", "delivered")]),
         ("partner-reply-stale-route", reply_stale, [("soc-partner", "unreachable"), ("external-partner", "delivered")]),
         ("partner-reply-alternate", reply_alternate, [("soc-partner", "delivered"), ("hr-finance", "denied")]),
+        ("partner-direct-return", direct_reply, portal_controls),
+        ("partner-relay-return", relay_reply, portal_controls),
     )
 
 
@@ -87,28 +97,40 @@ def _trace_report(trace):
 
 def _native(lab, source, target, inventory, port):
     diagnostic = {}
-    allowed, forward, reply = lab._transit(source, inventory[target]["ip"], "tcp", source_port=SOURCE_PORT,
-                                           destination_port=port, diagnostic=diagnostic)
+    with forwarding_evidence.capture(lab) as evidence:
+        allowed, forward, reply = lab._transit(source, inventory[target]["ip"], "tcp", source_port=SOURCE_PORT,
+                                               destination_port=port, diagnostic=diagnostic)
     reason = diagnostic.get("reason") or {}
     paths = {key: [hop.lower() for hop in path if hop in lab.devices]
              for key, path in (("forward", forward), ("reply", reply))}
     outcome = "delivered" if allowed else "denied" if reason.get("code", "").startswith("acl_") else "unreachable"
     if allowed and (paths["forward"][-1] != target.lower() or paths["reply"][-1] != source.lower()):
         raise RuntimeError(f"native delivery used an unexpected endpoint for {source} → {target}")
-    return {"outcome": outcome, "paths": paths, "reason": reason, "stage": diagnostic.get("stage")}
+    transit, = evidence["transits"]
+    return {"outcome": outcome, "paths": paths, "reason": reason, "stage": diagnostic.get("stage"),
+            "decisions": transit}
 
 
-def _query(session, source, target, inventory, port):
+class IncompleteTrace(RuntimeError):
+    pass
+
+
+def _trace_flow(session, source, source_ip, address, source_port, destination_port):
     from pybatfish.datamodel import HeaderConstraints
 
-    headers = HeaderConstraints(srcIps=inventory[source]["ip"], dstIps=inventory[target]["ip"], ipProtocols=["TCP"],
-                                srcPorts=str(SOURCE_PORT), dstPorts=str(port))
+    headers = HeaderConstraints(srcIps=source_ip, dstIps=address, ipProtocols=["TCP"],
+                                srcPorts=str(source_port), dstPorts=str(destination_port))
     answer = session.q.bidirectionalTraceroute(startLocation=source.lower(), headers=headers, maxTraces=FLOW_LIMIT).answer().frame()
     rows = [{"forward": [_trace_report(trace) for trace in row["Forward_Traces"]],
              "reply": [_trace_report(trace) for trace in row["Reverse_Traces"] or []]} for _, row in answer.iterrows()]
-    if not rows or any(not row["forward"] or any(len(traces) >= FLOW_LIMIT for traces in row.values()) for row in rows):
-        raise RuntimeError(f"Batfish returned missing or potentially truncated traces for {source} → {target}")
+    if (not rows or len(rows) >= FLOW_LIMIT
+            or any(not row["forward"] or any(len(traces) >= FLOW_LIMIT for traces in row.values()) for row in rows)):
+        raise IncompleteTrace(f"Batfish returned missing or potentially truncated traces for {source} → {address}")
     return rows
+
+
+def _query(session, source, target, inventory, port):
+    return _trace_flow(session, source, inventory[source]["ip"], inventory[target]["ip"], SOURCE_PORT, port)
 
 
 def _comparison(lab, expected, native, rows):
@@ -143,8 +165,10 @@ def _comparison(lab, expected, native, rows):
         if reason.get("code") not in directions:
             return "disagreed"
         direction, filter_type = directions[reason["code"]]
-        binding = lab._iface(reason["device"], reason["interface"])
-        acl = binding.ip_access_group_in if direction == "in" else binding.ip_access_group_out
+        acl = reason.get("acl")
+        if acl is None and lab is not None:
+            port = lab._iface(reason["device"], reason["interface"])
+            acl = port.ip_access_group_in if direction == "in" else port.ip_access_group_out
         agrees = bool(acl) and all(trace["disposition"] == "DENIED_" + direction.upper() and any(
             step["node"] == reason["device"].lower() and step["name"] == acl and step["action"] == "DENIED"
             and step["direction"] == filter_type for step in trace["filters"]) for trace in traces)
@@ -190,16 +214,29 @@ def _ready(process):
 
 
 def _snapshot(session, name, lab, folder):
-    for relative, content in snapshot_files(lab).items():
+    return _parse_snapshot(session, name, snapshot_files(lab), folder)
+
+
+def _parse_snapshot(session, name, files, folder):
+    for relative, content in files.items():
         path = folder / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
     session.init_snapshot(str(folder), name=name)
     statuses = session.q.fileParseStatus().answer().frame()
     issues = session.q.initIssues().answer().frame()
-    if len(statuses) != len(lab.devices) or set(statuses["Status"]) != {"PASSED"} or not issues.empty:
-        raise RuntimeError(f"snapshot {name} needs parser review\n{statuses.to_string(index=False)}\n{issues.to_string(index=False)}")
-    return {key: int(value) for key, value in statuses["File_Format"].value_counts().items()}
+    nodes = sum(path.startswith(("configs/", "hosts/")) for path in files)
+    return {
+        "formats": {key: int(value) for key, value in statuses["File_Format"].value_counts().items()},
+        "files": json.loads(statuses.to_json(orient="records")),
+        "issues": json.loads(issues.to_json(orient="records")),
+        "complete": len(statuses) == nodes and set(statuses["Status"]) == {"PASSED"} and issues.empty,
+    }
+
+
+def _selected_next_hop(native, direction, node, prefix):
+    return next((step["route"]["next_hop"] for step in native["decisions"][direction]
+                 if step["device"] == node and step.get("route", {}).get("network") == prefix), None)
 
 
 def _compare(process, engine, root, started, startup_ms):
@@ -214,16 +251,20 @@ def _compare(process, engine, root, started, startup_ms):
     for name, candidate, checks in plans(lab, inventory):
         before = perf_counter()
         parser = _snapshot(session, name, candidate, root / name)
-        snapshot = {"name": name, "parsed": parser, "checks": []}
+        snapshot = {"name": name, "parsed": parser["formats"], "parser": parser, "checks": []}
         for check, expected in checks:
             source, target, port = ENTERPRISE_FLOWS[check]
             native = _native(candidate, source, target, inventory, port)
+            if not parser["complete"]:
+                snapshot["checks"].append({"id": check, "expected": expected, "status": "inconclusive",
+                                           "reason": "parser_review_required", "packet_tracker": native, "batfish": []})
+                continue
             batfish = _query(session, source, target, inventory, port)
             status = _comparison(candidate, expected, native, batfish)
             comparison = {"id": check, "expected": expected, "status": status,
                           "packet_tracker": native, "batfish": batfish}
             if check == "soc-partner":
-                planned = candidate.route_for(reference.CORE, inventory[target]["ip"]).next_hop
+                planned = _selected_next_hop(native, "forward", reference.CORE, reference.PARTNER_NETWORK)
                 comparison["next_hop"] = _next_hop_evidence(batfish, "forward", reference.CORE,
                                                                reference.PARTNER_NETWORK, planned)
                 if not comparison["next_hop"]["agreed"]:
@@ -231,17 +272,18 @@ def _compare(process, engine, root, started, startup_ms):
                 # For a completed forward leg, compare the return static
                 # next hop too, including an asymmetric repair.
                 if native["paths"]["reply"]:
-                    reply_route = candidate.route_for(reference.FIREWALL, inventory[source]["ip"])
                     # An egress ACL denial may still have selected the route.
+                    prefix = reference.subnet(20)
+                    next_hop = _selected_next_hop(native, "reply", reference.FIREWALL, prefix)
                     comparison["reply_next_hop"] = _next_hop_evidence(
-                        batfish, "reply", reference.FIREWALL, reference.subnet(20), reply_route.next_hop)
+                        batfish, "reply", reference.FIREWALL, prefix, next_hop)
                     if not comparison["reply_next_hop"]["agreed"]:
                         comparison["status"] = "disagreed"
             snapshot["checks"].append(comparison)
         passed = sum(check["status"] == "agreed" for check in snapshot["checks"])
         snapshot["elapsed_ms"] = round((perf_counter() - before) * 1000, 2)
         report["snapshots"].append(snapshot)
-        print(f"{name:<26} {sum(parser.values())} parsed · {passed}/{len(checks)} path checks agree", flush=True)
+        print(f"{name:<26} {sum(parser['formats'].values())} parsed · {passed}/{len(checks)} path checks agree", flush=True)
         for check in snapshot["checks"]:
             if check["status"] != "agreed":
                 outcomes = {leg: sorted({trace["disposition"] for row in check["batfish"] for trace in row[leg]})
@@ -257,18 +299,90 @@ def _compare(process, engine, root, started, startup_ms):
     return report
 
 
+def _check_change_flow(session, flow, side, parser_complete):
+    native = flow["native"][side]
+    check = {key: flow[key] for key in ("job", "label", "source", "address", "protocol", "source_port", "destination_port")}
+    check.update(source_ip=native["source_ip"], native_outcome=native["outcome"], native_paths=native["paths"])
+    if not parser_complete:
+        return {**check, "status": "inconclusive", "reason": "parser_review_required"}
+    try:
+        rows = _trace_flow(session, flow["source"], native["source_ip"], flow["address"],
+                           flow["source_port"], flow["destination_port"])
+    except IncompleteTrace:
+        return {**check, "status": "inconclusive", "reason": "incomplete_traces"}
+    status = _comparison(None, native["outcome"], native, rows)
+    routes = []
+    for direction in ("forward", "reply"):
+        for hop in native["decisions"][direction]:
+            route = hop.get("route", {})
+            if route.get("source") != "static" or not route["next_hop"]:
+                continue
+            evidence = _next_hop_evidence(rows, direction, hop["device"], route["network"], route["next_hop"])
+            routes.append({"direction": direction, "device": hop["device"], "prefix": route["network"], **evidence})
+            if not evidence["agreed"]:
+                status = "disagreed" if evidence["batfish"] else ("inconclusive" if status == "agreed" else status)
+    return {**check, "status": status, "routes": routes, "batfish": rows}
+
+
+def _compare_change(process, engine, root, started, startup_ms, packet, jar_digest):
+    from pybatfish.client.session import Session
+
+    session = Session(host="127.0.0.1", port=9996)
+    session.set_network("packet-tracker-change")
+    snapshots = {}
+    for side in change_analysis.SIDES:
+        parser = _parse_snapshot(session, side, packet["snapshots"][side], root / side)
+        checks = [_check_change_flow(session, flow, side, parser["complete"]) for flow in packet["flows"]]
+        snapshots[side] = {"parser": parser, "checks": checks}
+    checks = [row for snapshot in snapshots.values() for row in snapshot["checks"]]
+    report = {"provider": "batfish", "binding": change_analysis.binding(packet),
+              "batfish": engine, "pybatfish": version("pybatfish"), "jar_sha256": jar_digest,
+              "java_heap_mib": JAVA_HEAP_MIB, "startup_ms": startup_ms,
+              "elapsed_ms": round((perf_counter() - started) * 1000, 2),
+              "analyzer_peak_rss_mib": _rss(process.pid), "snapshots": snapshots}
+    report.update({status: sum(row["status"] == status for row in checks)
+                   for status in ("agreed", "inconclusive", "disagreed")})
+    return report
+
+
+def _watch_parent():
+    def stop(_signal, _frame):
+        raise SystemExit(143)
+
+    def watch():
+        os.read(0, 1)
+        os.kill(os.getpid(), signal.SIGTERM)
+        # PID 1 must still exit if a client library stalls during teardown.
+        sleep(2)
+        os._exit(143)
+
+    signal.signal(signal.SIGTERM, stop)
+    Thread(target=watch, daemon=True).start()
+
+
 def _isolated(args):
     interfaces = json.loads(subprocess.check_output(["ip", "-j", "link", "show"], timeout=3))
     if (os.getpid() != 1 or os.readlink("/proc/self/ns/net") == args.private_from
             or [interface["ifname"] for interface in interfaces] != ["lo"]):
         raise RuntimeError("the analyzer requires a freshly isolated PID and network namespace")
     subprocess.run(["ip", "link", "set", "lo", "up"], check=True, timeout=3)
+    packet = change_analysis.read_packet(args.change_input) if args.change_input else None
+    jar = args.assets / "allinone-bundle.jar"
+    jar_digest = None
+    if packet is not None:
+        hashed = sha256()
+        with jar.open("rb") as binary:
+            for chunk in iter(lambda: binary.read(1024 * 1024), b""):
+                hashed.update(chunk)
+        jar_digest = hashed.hexdigest()
+    if args.watch_parent:
+        _watch_parent()
     with TemporaryDirectory(prefix="pt-batfish-analysis-") as temporary:
         folder = Path(temporary)
         (folder / "questions").symlink_to(args.assets / "questions", target_is_directory=True)
         (folder / "inputs").mkdir()
         command = [str(args.java), f"-Xmx{JAVA_HEAP_MIB}m", "-XX:ActiveProcessorCount=2", "-XX:+ExitOnOutOfMemoryError",
-                   f"-Dlog4j.configurationFile={args.assets / 'log4j2.yaml'}", "-cp", str(args.assets / "allinone-bundle.jar"),
+                   f"-Dlog4j.configurationFile={args.assets / 'log4j2.yaml'}", "-cp", str(jar),
                    "org.batfish.allinone.Main", "-runclient", "false", "-loglevel", "warn", "-coordinatorargs",
                    "-templatedirs questions -containerslocation containers"]
         log = folder / "analyzer.log"
@@ -278,7 +392,10 @@ def _isolated(args):
                 try:
                     engine = _ready(process)
                     startup_ms = round((perf_counter() - started) * 1000, 2)
-                    report = _compare(process, engine, folder / "inputs", started, startup_ms)
+                    if packet is None:
+                        report = _compare(process, engine, folder / "inputs", started, startup_ms)
+                    else:
+                        report = _compare_change(process, engine, folder / "inputs", started, startup_ms, packet, jar_digest)
                 except Exception:
                     print(log.read_text(errors="replace")[-8000:], file=sys.stderr)
                     raise
@@ -303,7 +420,9 @@ def main():
     parser.add_argument("--assets", type=Path, required=True, help="directory with the official Batfish jar and questions")
     parser.add_argument("--java", type=Path, required=True, help="path to a compatible Java executable")
     parser.add_argument("--report", type=Path, help="write the detailed comparison to a new JSON file")
+    parser.add_argument("--change-input", type=Path, help="analyze a captured change input package")
     parser.add_argument("--private-from", help=argparse.SUPPRESS)
+    parser.add_argument("--watch-parent", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     args.assets = args.assets.resolve()
     args.java = args.java.resolve()

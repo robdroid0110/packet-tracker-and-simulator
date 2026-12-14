@@ -16,7 +16,9 @@ from netsim.model import NetworkLab, LabError
 from netsim.cli import CommandProcessor
 from netsim.capabilities import PRODUCT, CONTROL_PLANE_VERSION, registry
 from netsim.http_access import local_access
-from netsim.isolated_runtime import API_PATH as LINUX_RUNTIME_PATH, LinuxRuntime, RuntimeBusy, RuntimeUnavailable, RuntimeCancelled, RuntimeConflict
+from netsim.isolated_runtime import (
+    API_PATH as LINUX_RUNTIME_PATH, LinuxRuntime, RuntimeBusy, RuntimeCancelled, RuntimeConflict, RuntimeUnavailable,
+)
 from netsim.device_catalog import CATALOG
 from netsim.original_icons import icon_svg
 from netsim.workspace_list import workspace_list, action_to_command, workspace_list_schema
@@ -120,7 +122,7 @@ class Handler(SimpleHTTPRequestHandler):
         url = urlparse(self.path)
         with LOCK:
             if not hasattr(self.server, "investigations"):
-                self.server.investigations = Sessions(report_path(STATE))
+                self.server.investigations = Sessions(report_path(STATE), linux_runtime=LINUX_RUNTIME)
             sessions = self.server.investigations
         try:
             if body is None:
@@ -177,6 +179,8 @@ class Handler(SimpleHTTPRequestHandler):
             self._json({"ok": False, "error": str(exc)}, 403)
         except (StaleRevision, CheckpointConflict) as exc:
             self._json({"ok": False, "error": str(exc)}, 409)
+        except RuntimeUnavailable as exc:
+            self._json({"ok": False, "error": str(exc)}, 503)
         except (LabError, ValueError, TypeError, KeyError, AttributeError) as exc:
             self._json({"ok": False, "error": str(exc)}, 400)
 
@@ -188,10 +192,10 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             try:
                 query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
-                if query.keys() - {"device"} or len(query.get("device", [None])) != 1:
-                    raise LabError("specify at most one modeled server")
+                if query.keys() - {"device", "service"} or any(len(values) != 1 for values in query.values()):
+                    raise LabError("specify at most one modeled server and isolated service")
                 with LOCK:
-                    result = LINUX_RUNTIME.describe(LAB, query.get("device", [None])[0])
+                    result = LINUX_RUNTIME.describe(LAB, query.get("device", [None])[0], query.get("service", ["http"])[0])
                 self._json(result)
             except LabError as exc:
                 self._json({"ok": False, "error": str(exc)}, 400)
@@ -201,6 +205,20 @@ class Handler(SimpleHTTPRequestHandler):
                     "/api/cyber-range/investigation/runtime", "/api/cyber-range/investigation/report",
                     "/api/cyber-range/investigation/events"}:
             self._investigation()
+            return
+        if path.startswith("/assets/canvas-art/"):
+            from netsim.local_canvas_art import artwork
+            key = path.removeprefix("/assets/canvas-art/").removesuffix(".png")
+            raw = artwork(key) if local_access(self) and path.endswith(".png") else None
+            if raw is None:
+                self.send_error(404);return
+            self.send_response(200)
+            self.send_header("content-type","image/png")
+            self.send_header("content-length",str(len(raw)))
+            self.send_header("cache-control","private, no-store")
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Cross-Origin-Resource-Policy","same-origin")
+            self.end_headers();self.wfile.write(raw)
             return
         if path.startswith("/assets/icons/"):
             identifier = path.removeprefix("/assets/icons/")
@@ -473,7 +491,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(registry(LAB))
             return
         if path == "/api/catalog":
-            self._json(CATALOG)
+            from netsim.local_canvas_art import manifest
+            self._json({**CATALOG, "canvas_art":manifest()} if local_access(self) else CATALOG)
             return
         if path == "/api/help-status":
             self._json({"available": True, "index": "/help/index.html"})

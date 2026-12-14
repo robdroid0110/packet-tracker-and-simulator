@@ -8,6 +8,7 @@ import resource
 import statistics
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 from time import perf_counter, process_time
 
@@ -82,27 +83,82 @@ def worker(count, output):
     print(json.dumps(report))
 
 
+def active_worker(count, output, percent, rounds):
+    trial = NetworkLab()
+    _, load = timed(lambda: trial.load(str(output / f"lab-{count}.json")))
+    clients = sorted((name for name in trial.devices if name.startswith("Annex-")),
+                     key=lambda name: int(name.removeprefix("Annex-")))
+    selected = clients[::4] if percent == 25 else clients
+    if not selected:
+        raise RuntimeError("the connected fixture needs annex clients")
+    jobs = [
+        {"id": source, "source": source, "target": "INTRANET", "hostname": "intranet.enterprise.test",
+         "kind": "http" if index % 4 == 0 else "dns", "offset": 1 + index * 60 // len(selected), "interval": 60}
+        for index, source in enumerate(selected)
+    ]
+    workload = Workload(trial, jobs, [])
+    samples = []
+    for _ in range(rounds):
+        first_id, first_packet = workload.next_id, trial.packet_counter
+        _, duration = timed(lambda: workload.advance(60))
+        samples.append({**duration, "operations": workload.next_id - first_id,
+                        "packet_events": trial.packet_counter - first_packet})
+    expected = len(selected) * rounds
+    outcomes = Counter()
+    for (_, outcome), total in workload.probe_counts.items():
+        outcomes[outcome] += total
+    if outcomes != {"success": expected}:
+        failed = [name for name, row in workload.latest.items() if not row["ok"]]
+        raise RuntimeError(f"workload returned {dict(outcomes)} instead of {expected} successes, failed clients {failed[:8]}")
+    print(json.dumps({"devices": count, "links": len(trial.links), "eligible_clients": len(clients),
+                      "active_clients": len(selected), "client_percent": percent, "load": load,
+                      "jobs": dict(Counter(job["kind"] for job in jobs)), "round_seconds": 60,
+                      "samples": samples, "successful_operations": outcomes["success"],
+                      "observations_retained": len(workload.observations),
+                      "packet_events_retained": len(trial.simulation["events"]),
+                      "process_peak_rss_mib": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 2)}))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="directory for disposable fixtures and timings")
     parser.add_argument("--counts", nargs="+", type=int, default=[50, 100, 200, 500, 1000])
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--active", action="store_true", help="also measure recurring DNS and HTTP from 25%% and 100%% of annex clients")
+    mode.add_argument("--active-only", action="store_true", help="run the active workloads on fixtures already in the output directory")
+    parser.add_argument("--rounds", type=int, default=2, help="60-second rounds per active trial")
     parser.add_argument("--worker", type=int)
+    parser.add_argument("--active-percent", type=int, choices=[25, 100], help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.rounds < 1:
+        parser.error("rounds must be positive")
     if args.worker is not None:
-        worker(args.worker, args.output)
+        if args.active_percent:
+            active_worker(args.worker, args.output, args.active_percent, args.rounds)
+        else:
+            worker(args.worker, args.output)
         return
     if any(not 50 <= count <= 1000 for count in args.counts):
         parser.error("device counts must be 50–1000")
     args.output.mkdir(parents=True, exist_ok=True)
     report = {"platform": platform.platform(), "python": platform.python_version(), "runs": []}
-    for count in args.counts:
-        result = subprocess.run([sys.executable, __file__, str(args.output), "--worker", str(count)],
-                                stdout=subprocess.PIPE, text=True, timeout=180)
-        result.check_returncode()
+    active = {**report, "runs": []}
+
+    def measure(count, *options):
+        result = subprocess.run([sys.executable, __file__, str(args.output), "--worker", str(count), *options],
+                                stdout=subprocess.PIPE, text=True, timeout=300 * args.rounds, check=True)
         row = json.loads(result.stdout)
-        report["runs"].append(row)
         print(json.dumps(row), flush=True)
-        (args.output / "enterprise-bench.json").write_text(json.dumps(report, indent=2) + "\n")
+        return row
+
+    for count in args.counts:
+        if not args.active_only:
+            report["runs"].append(measure(count))
+            (args.output / "enterprise-bench.json").write_text(json.dumps(report, indent=2) + "\n")
+        if args.active or args.active_only:
+            for percent in (25, 100):
+                active["runs"].append(measure(count, "--active-percent", str(percent), "--rounds", str(args.rounds)))
+                (args.output / "enterprise-active.json").write_text(json.dumps(active, indent=2) + "\n")
 
 
 if __name__ == "__main__":

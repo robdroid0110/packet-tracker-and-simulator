@@ -85,6 +85,10 @@ def transit(lab,source,target,protocol,*,diagnostic=None,source_port=1025):
  if protocol not in PORTS:raise LabError('unknown service protocol')
  ok,go,back=lab._transit(source,ip,PORTS[protocol][0],source_port=source_port,
                        destination_port=PORTS[protocol][1],diagnostic=diagnostic)
+ if diagnostic is not None and protocol=='dns':
+  diagnostic['paths']={'forward':[node for node in go if node in lab.devices],
+                       'reply':[node for node in back if node in lab.devices]}
+  diagnostic['source_port']=source_port
  if not ok and diagnostic is not None:
   reply=diagnostic.get('stage')=='reply'
   path=back if reply else go
@@ -118,40 +122,47 @@ def auth(d,protocol,user,password,permission=None):
  if permission and permission not in account.get('permissions',[]):raise LabError('permission denied: '+permission)
  return account
 
-def _record_dns_query(lab, server, source, name, outcome):
+def _record_dns_query(lab, server, source, name, outcome, exchange=None):
  entries=server.config.setdefault('dns_query_log',[])
  entries.append({'client':source,'name':name,'outcome':outcome,'packet_sequence':lab.packet_counter})
  del entries[:-64]
+ if exchange is not None:exchange.update(server=server.name,outcome=outcome)
 
 
-def resolve_dns(lab,source,hostname):
+def resolve_dns(lab,source,hostname,*,trace=None):
  name=lab._valid_dns_name(hostname);client=lab._device(source)
  if not client.dns_server:raise LabError('Host Name Unresolved (DNS server not configured)')
  current=client.dns_server;seen=set()
  for _ in range(16):
   if (current,name) in seen:raise LabError('DNS alias/delegation loop')
-  seen.add((current,name));d,ip=transit(lab,source,current,'dns');s=service(d,'dns');records=s.get('records',{})
+  seen.add((current,name))
+  exchange=None
+  if trace is not None:
+   exchange={'hostname':name,'address':current,'network':{}}
+   trace.append(exchange)
+  d,ip=transit(lab,source,current,'dns',diagnostic=exchange['network'] if exchange is not None else None)
+  s=service(d,'dns');records=s.get('records',{})
   cache=conf(d)['services'].setdefault('dns',{'enabled':d.dns_enabled}).setdefault('cache',{})
   cached=cache.get(name)
   if cached and cached['expires']>lab.simulation['master_time']:
-   _record_dns_query(lab,d,source,name,'cached')
+   _record_dns_query(lab,d,source,name,'cached',exchange)
    return cached['value']
   cache.pop(name,None)
   if name in d.dns_records:
    address=d.dns_records[name];cache[name]={'value':address,'expires':lab.simulation['master_time']+records.get(name,{}).get('ttl',300)}
-   _record_dns_query(lab,d,source,name,'answer')
+   _record_dns_query(lab,d,source,name,'answer',exchange)
    return address
   record=records.get(name)
   if record and record['type']=='A':
    cache[name]={'value':record['value'],'expires':lab.simulation['master_time']+record.get('ttl',300)}
-   _record_dns_query(lab,d,source,name,'answer')
+   _record_dns_query(lab,d,source,name,'answer',exchange)
    return record['value']
   if record and record['type']=='CNAME':
-   _record_dns_query(lab,d,source,name,'alias')
+   _record_dns_query(lab,d,source,name,'alias',exchange)
    name=record['value'];continue
   delegates=[(zone,r) for zone,r in records.items() if r['type']=='NS' and (name==zone or name.endswith('.'+zone))]
   if delegates:
-   _record_dns_query(lab,d,source,name,'referral')
+   _record_dns_query(lab,d,source,name,'referral',exchange)
    zone,r=max(delegates,key=lambda item:len(item[0]));server=r['value']
    try:current=str(IPv4Address(server))
    except ValueError:
@@ -159,7 +170,7 @@ def resolve_dns(lab,source,hostname):
     if not current:raise LabError('DNS delegation server address not found')
    continue
   lab._packet_event('DNS',d.name,source,'NXDOMAIN '+name,False,headers=_service_headers(lab,source,ip,'dns',True))
-  _record_dns_query(lab,d,source,name,'nxdomain')
+  _record_dns_query(lab,d,source,name,'nxdomain',exchange)
   raise LabError('Host Name Unresolved (NXDOMAIN)')
  raise LabError('DNS recursion limit')
 

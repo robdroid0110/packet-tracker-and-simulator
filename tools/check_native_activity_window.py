@@ -111,6 +111,11 @@ def run(base,lab,synthetic):
             js(activity,"document.getElementById('ptActivityCheck').click()")
             wait(lambda:js(activity,"document.getElementById('ptActivityStatus').textContent.startsWith('Checked current configuration')"),"results refreshed")
             if synthetic:assert initial!=js(activity,"document.getElementById('ptActivityCheckCount').textContent")
+            if synthetic and os.environ.get("PT_PUBLIC_ACTIVITY_SCREENSHOT"):
+                activity.resize(920,720)
+                QTest.qWait(250)
+                assert activity.grab().save(os.environ["PT_PUBLIC_ACTIVITY_SCREENSHOT"])
+
             # Repeated clicks must not spawn duplicate windows.
             js(view,"document.getElementById('activityBtn').click()");QTest.qWait(200)
             assert popup() is activity

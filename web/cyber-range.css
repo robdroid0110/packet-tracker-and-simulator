@@ -30,6 +30,11 @@
 .investigation-dialog .inv-report-form label{display:flex;align-items:flex-start;flex-direction:column;margin:3px}
 .investigation-dialog .inv-report-form textarea{width:100%;min-height:85px;box-sizing:border-box;font:inherit}
 .investigation-dialog .inv-report-form button{align-self:end}
+.investigation-dialog .inv-report-form .inv-configuration-changes{grid-column:1/-1}
+.investigation-dialog .inv-configuration-changes>label{display:inline-flex;align-items:center;flex-direction:row;gap:4px}
+.investigation-dialog .inv-change-decisions :is(th,td):nth-child(3){white-space:nowrap}
+.investigation-dialog .inv-change-decisions ul{margin:0;padding-inline-start:17px}
+.investigation-dialog .inv-parser-diagnostics{white-space:pre-wrap;overflow-wrap:anywhere}
 .investigation-dialog .inv-authoring{margin:12px 0;padding:8px;border:1px solid #ccd5df}
 .investigation-dialog .inv-authoring label{display:flex;gap:4px;align-items:center;margin:5px 0}
 .investigation-dialog .inv-authoring textarea{display:block;width:100%;box-sizing:border-box;font:inherit}
@@ -37,6 +42,10 @@
 .investigation-dialog .inv-draft-list>div>details{margin:5px 0;padding:5px 8px;border-left:2px solid #ccd5df}
 .investigation-dialog .inv-draft-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:2px 10px}
 .investigation-dialog .inv-draft-fields>div{display:contents}
+.investigation-dialog .inv-intent-fields{display:contents}
+.investigation-dialog .inv-draft-fields .inv-intent-waypoints{display:grid;grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:6px 10px}
+.investigation-dialog .inv-intent-waypoints :is(ol,ul){padding-inline-start:24px}
+.investigation-dialog .inv-intent-waypoints li>div{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:7px}
 .investigation-dialog .inv-draft-fields label{align-content:start}
 .investigation-dialog .inv-hint-text{white-space:pre-line}
 .investigation-dialog .inv-intent-results :is(th,td):is(:first-child,:last-child){white-space:nowrap}

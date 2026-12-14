@@ -1,0 +1,164 @@
+{
+  "date": "2026-12-11",
+  "method": "Seven isolated direct Python action samples per version on the 47-device fixture",
+  "previous": {
+    "runs": 7,
+    "devices": 47,
+    "links": 48,
+    "preview_ms": [
+      107.223,
+      106.568,
+      106.569,
+      107.297,
+      105.668,
+      107.133,
+      107.564
+    ],
+    "preview_median_ms": 107.133,
+    "apply_ms": [
+      3.448,
+      3.491,
+      3.498,
+      3.453,
+      3.466,
+      3.469,
+      3.437
+    ],
+    "apply_median_ms": 3.466,
+    "preview_response_median_bytes": 4183,
+    "checkpoint_after_two_edits_median_bytes": 508754,
+    "process_peak_rss_mib": 33.59
+  },
+  "instrumented": {
+    "runs": 7,
+    "devices": 47,
+    "links": 48,
+    "preview_ms": [
+      107.71,
+      107.014,
+      106.265,
+      106.084,
+      107.768,
+      107.054,
+      106.161
+    ],
+    "preview_median_ms": 107.014,
+    "apply_ms": [
+      108.826,
+      107.885,
+      106.638,
+      106.241,
+      107.3,
+      106.083,
+      106.359
+    ],
+    "apply_median_ms": 106.638,
+    "preview_response_median_bytes": 11162,
+    "checkpoint_after_two_edits_median_bytes": 525318,
+    "process_peak_rss_mib": 31.54
+  },
+  "batfish": {
+    "batfish": "2026.08.27.3685",
+    "pybatfish": "2026.9.17.3748",
+    "java_heap_mib": 768,
+    "analyzer_peak_rss_mib": 983.04,
+    "elapsed_ms": 19878.26,
+    "agreed": 23,
+    "inconclusive": 2,
+    "disagreed": 0,
+    "parser_files": 470,
+    "parser_issues": 0,
+    "partner_checks": [
+      {
+        "snapshot": "partner-direct-return",
+        "check": "agreed",
+        "routed_paths": {
+          "forward": [
+            "soc-01",
+            "core",
+            "edge-fw",
+            "partner-portal"
+          ],
+          "reply": [
+            "partner-portal",
+            "edge-fw",
+            "core",
+            "soc-01"
+          ]
+        },
+        "selected_next_hop": {
+          "packet_tracker": "10.77.254.1",
+          "batfish": [
+            "10.77.254.1"
+          ],
+          "agreed": true
+        },
+        "independent_external_control": "agreed"
+      },
+      {
+        "snapshot": "partner-relay-return",
+        "check": "agreed",
+        "routed_paths": {
+          "forward": [
+            "soc-01",
+            "core",
+            "edge-fw",
+            "partner-portal"
+          ],
+          "reply": [
+            "partner-portal",
+            "edge-fw",
+            "maint-relay",
+            "core",
+            "soc-01"
+          ]
+        },
+        "selected_next_hop": {
+          "packet_tracker": "10.77.254.19",
+          "batfish": [
+            "10.77.254.19"
+          ],
+          "agreed": true
+        },
+        "independent_external_control": "agreed"
+      }
+    ]
+  },
+  "linked_report": {
+    "fixture": "47-device partner-portal return-route change",
+    "batfish": "2026.08.27.3685",
+    "pybatfish": "2026.9.17.3748",
+    "jar_sha256": "7552e1380e79379b17e200b80d84c1671f689cb63a0d338678c1c4675157310f",
+    "elapsed_ms": 8795.27,
+    "startup_ms": 914.06,
+    "analyzer_peak_rss_mib": 978.24,
+    "java_heap_mib": 768,
+    "agreed": 8,
+    "inconclusive": 0,
+    "disagreed": 0,
+    "compact_citation_bytes": 17610,
+    "captured_input_bytes": 97953,
+    "shutdown_samples": [
+      {
+        "stage": "jvm_starting",
+        "worker_processes_observed": 3,
+        "private_network_namespace": true,
+        "controller_signal": "SIGKILL",
+        "workers_alive_after": 0,
+        "cleanup_ms": 28.86
+      },
+      {
+        "stage": "snapshot_loading",
+        "worker_processes_observed": 3,
+        "private_network_namespace": true,
+        "controller_signal": "SIGKILL",
+        "workers_alive_after": 0,
+        "cleanup_ms": 483.54
+      }
+    ],
+    "parser_diagnostic_fixture": {
+      "issues": 1,
+      "inconclusive_checks": 4
+    }
+  }
+}

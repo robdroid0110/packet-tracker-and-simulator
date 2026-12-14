@@ -1,10 +1,11 @@
 """Deterministic scheduled operations over one isolated NetworkLab."""
 
 from collections import Counter, deque
+from contextlib import nullcontext
 from copy import deepcopy
 from heapq import heapify, heappop, heappush
 
-from . import device_services, runtime, simulation
+from . import device_services, investigation_dns, runtime, simulation
 from .authentication import remote_login
 from .model import HttpTransitError, LabError
 
@@ -84,7 +85,7 @@ def _transport(lab, job):
     return {"ok": ok, "reason": reason, "destination_ip": address, "paths": {"forward": forward, "reply": reply}}
 
 
-def _probe(lab, job):
+def _probe(lab, job, dns_trace=None):
     kind, source, target = job["kind"], job["source"], job["target"]
     if kind == "login":
         reply = remote_login(lab, {"device": source, "server": target, "protocol": "ssh",
@@ -98,7 +99,7 @@ def _probe(lab, job):
         return {"ok": reply["ok"] and reply.get("server") == target,
                 "response": reply["status"], "server": reply["server"], "destination_ip": reply["resolved_ip"]}
     if kind == "dns":
-        resolved = lab.resolve_dns(source, job["hostname"])
+        resolved = device_services.resolve_dns(lab, source, job["hostname"], trace=dns_trace)
         return {"ok": resolved == host_ip(lab, target), "response": resolved}
     if kind == "snmp":
         value = device_services.snmp(lab, {"device": source, "server": target, "operation": "get",
@@ -126,6 +127,8 @@ class Workload:
         self.active_alerts = {}
         self.probe_counts = Counter()
         self.session_peers = {}
+        self.dns_revision = None
+        self.dns_inputs = {}
 
     def _session_probe(self, job):
         lab = self.lab
@@ -170,16 +173,17 @@ class Workload:
 
     def probe(self, job_id, *, scheduled=False):
         job = self.jobs[job_id]
+        dns_trace = [] if job["kind"] == "dns" else None
         before = self.lab.packet_counter
         try:
             # These probes update evidence and learned state while the topology
             # stays stable. Reuse forwarding lookups across service exchanges.
             with self.lab._forwarding_scope():
-                output = self._session_probe(job) if job["kind"] == "session" else _probe(self.lab, job)
+                output = self._session_probe(job) if job["kind"] == "session" else _probe(self.lab, job, dns_trace)
         except HttpTransitError as exc:
             output = {"ok": False, "reason": exc.reason, "destination_ip": exc.address}
         except LabError:
-            output = {"ok": False, "reason": {"code": "modeled_service_unavailable"}}
+            output = {"ok": False, "reason": investigation_dns.failure(dns_trace) or {"code": "modeled_service_unavailable"}}
         after = self.lab.packet_counter
         row = {**output, "id": self.next_id, "time": self.clock, "observed_at": self.lab.simulation["master_time"],
                "job": job_id, "scheduled": scheduled,
@@ -187,7 +191,15 @@ class Workload:
                "first_packet": before + 1 if after > before else None,
                "last_packet": after if after > before else None}
         self.next_id += 1
+        if self.dns_inputs and len(self.observations) == MAX_OBSERVATIONS:
+            self.dns_inputs.pop(str(self.observations[0]["id"]), None)
         self.observations.append(row)
+        if self.dns_revision is not None and dns_trace:
+            captured = investigation_dns.capture(self.lab, row, dns_trace, self.dns_revision)
+            if captured is not None:
+                if len(self.dns_inputs) >= investigation_dns.INPUT_LIMIT:
+                    del self.dns_inputs[next(iter(self.dns_inputs))]
+                self.dns_inputs[str(row["id"])] = captured
         self.latest[job_id] = row
         self.probe_counts[(job_id, "success" if row["ok"] else "failure")] += 1
         if scheduled:
@@ -197,16 +209,30 @@ class Workload:
     def advance(self, seconds):
         target = self.clock + seconds
         while self.queue and self.queue[0][0] <= target:
+            at, member, ident = self.queue[0]
+            if member == 0:
+                heappop(self.queue)
+                self._advance_clock(at)
+                apply_change(self.lab, self.changes[ident]["change"])
+            else:
+                scheduled = self.lab.simulation
+                # Simulation tasks can change an endpoint while time advances.
+                # Share only between scheduled probes with no such work and
+                # end the scope before every explicit configuration change.
+                pending = scheduled["pending"] or any(pdu["next_due"] is not None for pdu in scheduled["pdus"].values())
+                scope = nullcontext() if pending else self.lab._forwarding_scope()
+                with scope:
+                    self._advance_probes(target)
+        self._advance_clock(target)
+
+    def _advance_probes(self, target):
+        while self.queue and self.queue[0][0] <= target and self.queue[0][1] == 1:
             at, member, ident = heappop(self.queue)
             self._advance_clock(at)
-            if member == 0:
-                apply_change(self.lab, self.changes[ident]["change"])
-                continue
             self.probe(ident, scheduled=True)
             interval = self.jobs[ident].get("interval")
             if interval is not None:
                 heappush(self.queue, (at + interval, member, ident))
-        self._advance_clock(target)
 
     def _advance_clock(self, target):
         delta = max(0, target - self.lab.simulation["master_time"])
@@ -214,16 +240,19 @@ class Workload:
         self.clock = target
 
     def checkpoint(self):
-        return {"clock": self.clock, "next_id": self.next_id, "queue": list(self.queue),
-                "observations": list(self.observations), "alerts": list(self.alerts),
-                "latest": self.latest, "streaks": self.streaks, "active_alerts": self.active_alerts,
-                "probe_counts": [(job, outcome, count) for (job, outcome), count in self.probe_counts.items()],
-                "session_peers": self.session_peers}
+        state = {"clock": self.clock, "next_id": self.next_id, "queue": list(self.queue),
+                 "observations": list(self.observations), "alerts": list(self.alerts),
+                 "latest": self.latest, "streaks": self.streaks, "active_alerts": self.active_alerts,
+                 "probe_counts": [(job, outcome, count) for (job, outcome), count in self.probe_counts.items()],
+                 "session_peers": self.session_peers}
+        if self.dns_inputs:
+            state["dns_inputs"] = self.dns_inputs
+        return state
 
     @classmethod
     def from_checkpoint(cls, lab, jobs, changes, state):
         workload = cls(lab, jobs, changes)
-        if not isinstance(state, dict) or state.keys() != workload.checkpoint().keys():
+        if not isinstance(state, dict) or state.keys() - {"dns_inputs"} != workload.checkpoint().keys():
             raise LabError("invalid saved investigation workload")
         clock, next_id = state["clock"], state["next_id"]
         if type(clock) is not int or clock < 0 or type(next_id) is not int or next_id < 1:
@@ -268,6 +297,7 @@ class Workload:
         workload.streaks = state["streaks"]
         workload.session_peers = state["session_peers"]
         workload.probe_counts = totals
+        workload.dns_inputs = investigation_dns.inputs_from_checkpoint(state.get("dns_inputs", {}), observations)
         return workload
 
     def packets(self, row):

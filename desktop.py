@@ -120,9 +120,9 @@ def desktop_window(url,smoke_test=False,on_native_exit=None):
    view=BrowserView();view.settings().setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanOpenWindows,True);window.setCentralWidget(view);window.resize(1440,900);window.show()
    def download(item):
     name=item.downloadFileName()
-    telemetry=name.lower().endswith('.ndjson')
-    title='Save telemetry' if telemetry else 'Save lab'
-    file_filter='Newline-delimited JSON (*.ndjson)' if telemetry else 'Packet Tracker and Simulator lab (*.json)'
+    formats={'.ndjson':('Save telemetry','Newline-delimited JSON (*.ndjson)'),
+             '.pcap':('Save packet capture','Packet capture (*.pcap)')}
+    title,file_filter=formats.get(Path(name).suffix.lower(),('Save lab','Packet Tracker and Simulator lab (*.json)'))
     path,_=QFileDialog.getSaveFileName(window,title,name,file_filter+';;All files (*)')
     if path:
      destination=Path(path);item.setDownloadDirectory(str(destination.parent));item.setDownloadFileName(destination.name);item.accept()

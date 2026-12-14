@@ -16,11 +16,15 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from netsim.device_services import apply
 from netsim.isolated_runtime import LinuxRuntime, RuntimeBusy, RuntimeUnavailable
 from netsim.model import LabError, NetworkLab
 
 
 PAYLOAD = {"source": "Client", "target": "App", "address": "198.51.100.2"}
+DNS_NAME = "portal.enterprise.test"
+DNS_ALIAS = "alias.enterprise.test"
+DNS_PAYLOAD = {**PAYLOAD, "service": "dns", "hostname": DNS_ALIAS}
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -34,6 +38,19 @@ def build_lab():
         lab.set_ip("Gateway", port, network + ".1/24")
         lab.set_gateway(host, network + ".1")
     return lab
+
+
+def configure_dns(lab):
+    lab.dns_service("App", True)
+    apply(lab, {"action": "dns_record", "device": "App", "name": DNS_NAME, "type": "A",
+                "value": "203.0.113.42", "ttl": 137})
+    apply(lab, {"action": "dns_record", "device": "App", "name": DNS_ALIAS, "type": "CNAME",
+                "value": DNS_NAME, "ttl": 91})
+    return lab
+
+
+def dns_tools():
+    return shutil.which("dnsmasq") and shutil.which("dig")
 
 
 class RuntimeBoundaryTests(unittest.TestCase):
@@ -65,6 +82,43 @@ class RuntimeBoundaryTests(unittest.TestCase):
         self.assertEqual(probe()["modeled"]["reason"]["code"], "modeled_service_disabled")
         self.lab.set_interface_state("Gateway", "g0/1", False)
         self.assertFalse(probe()["modeled"]["allowed"])
+        worker.assert_called_once()
+
+    @patch.object(LinuxRuntime, "_unavailable", return_value=None)
+    @patch("netsim.isolated_runtime._run_worker", return_value={"rcode": "NOERROR"})
+    def test_dns_uses_authorized_udp_paths_and_local_records(self, worker, _available):
+        configure_dns(self.lab)
+        before = self.lab.to_dict()
+        offered = self.runtime.describe(self.lab, "App", "dns")
+        self.assertEqual((offered["transport"], offered["port"]), ("udp", 53))
+        self.assertEqual(offered["hostnames"], [DNS_ALIAS, DNS_NAME])
+        answer = self.runtime.probe(self.lab, self.lock, {**DNS_PAYLOAD, "hostname": DNS_ALIAS.upper() + "."})
+        self.assertEqual(answer["modeled"]["dns"], worker.call_args.kwargs["dns"])
+        self.assertEqual(answer["modeled"]["dns"]["hostname"], DNS_ALIAS)
+        self.assertEqual([row["ttl"] for row in answer["modeled"]["dns"]["answers"]], [91, 137])
+        self.assertEqual(self.lab.to_dict(), before)
+
+        self.lab.add_acl_rule("Gateway", "DNS", "deny", "udp", PAYLOAD["address"], "192.0.2.2", 10, source_port=53)
+        self.lab.add_acl_rule("Gateway", "DNS", "permit", "ip", "any", "any", 20)
+        self.lab.set_access_group("Gateway", "g0/1", "DNS", "in")
+        denied = self.runtime.probe(self.lab, self.lock, DNS_PAYLOAD)
+        self.assertEqual(denied["modeled"]["stage"], "reply")
+        self.assertEqual(denied["modeled"]["reason"]["code"], "acl_in_denied")
+        self.assertIsNone(denied["wire"])
+        worker.assert_called_once()
+        self.lab.set_access_group("Gateway", "g0/1", None, "in")
+
+        apply(self.lab, {"action": "dns_record", "device": "App", "type": "NS",
+                         "name": "delegated.enterprise.test", "value": "203.0.113.4"})
+        apply(self.lab, {"action": "dns_record", "device": "App", "type": "CNAME",
+                         "name": "loop.enterprise.test", "value": "loop.enterprise.test"})
+        for name in ("foo,203.0.113.4", "a.delegated.enterprise.test", "loop.enterprise.test"):
+            with self.subTest(name=name), self.assertRaises(LabError):
+                self.runtime.probe(self.lab, self.lock, {**DNS_PAYLOAD, "hostname": name})
+        self.lab.dns_service("App", False)
+        blocked = self.runtime.probe(self.lab, self.lock, DNS_PAYLOAD)
+        self.assertEqual(blocked["modeled"]["reason"]["code"], "modeled_service_disabled")
+        self.assertIsNone(blocked["wire"])
         worker.assert_called_once()
 
     @patch("netsim.isolated_runtime._run_worker")
@@ -137,9 +191,9 @@ def _running(pid):
                      "enable the optional real Linux runtime checks with PTS_TEST_LINUX_RUNTIME=1")
 class LiveRuntimeTests(unittest.TestCase):
     @contextmanager
-    def engine(self, folder):
+    def engine(self, folder, lab=None):
         ready, state = folder / "ready.json", folder / "lab.json"
-        lab = build_lab()
+        lab = build_lab() if lab is None else lab
         lab.save(str(state))
         env = {key: value for key, value in os.environ.items() if key != "PACKETTRACKER_BACKUPS"}
         env["PACKETTRACKER_LINUX_RUNTIME"] = "1"
@@ -208,28 +262,97 @@ class LiveRuntimeTests(unittest.TestCase):
                 self.assertEqual(denial["modeled"]["reason"]["code"], "acl_in_denied")
                 self.assertIsNone(denial["wire"])
 
+    @unittest.skipUnless(dns_tools(), "optional dnsmasq and dig are required for real DNS checks")
+    def test_dns_api_and_real_ethernet_answers(self):
+        with TemporaryDirectory(prefix="pt-namespace-dns-") as temporary:
+            folder = Path(temporary)
+            lab = configure_dns(build_lab())
+            links_before = json.loads(subprocess.check_output(["ip", "-j", "link", "show"]))
+            with self.engine(folder, lab=lab) as (url, state):
+                status, capabilities = self.request(url, "/api/capabilities")
+                self.assertEqual(status, 200)
+                actions = capabilities["device_types"]["server"]["actions"]
+                self.assertIn("runtime.isolated_http", actions)
+                self.assertIn("runtime.isolated_dns", actions)
+                status, descriptor = self.request(url, "/api/linux-runtime?device=App&service=dns")
+                self.assertEqual(status, 200)
+                self.assertTrue(descriptor["available"])
+                self.assertEqual(descriptor["hostnames"], [DNS_ALIAS, DNS_NAME])
+                self.assertEqual(self.request(url, "/api/linux-runtime?service=invalid")[0], 400)
+                before = state.read_bytes()
+                for name, rcode, wire_rcode in ((DNS_ALIAS, "NOERROR", "0"),
+                                                ("missing.enterprise.test", "NXDOMAIN", "3")):
+                    with self.subTest(name=name):
+                        status, result = self.request(url, "/api/linux-runtime/probe", {**DNS_PAYLOAD, "hostname": name})
+                        self.assertEqual(status, 200, result)
+                        wire = result["wire"]
+                        self.assertEqual(wire["provider"], "dnsmasq")
+                        self.assertEqual(wire["rcode"], rcode)
+                        self.assertEqual(wire["answers"], result["modeled"]["dns"]["answers"])
+                        capture = folder / "dns.pcap"
+                        capture.write_bytes(base64.b64decode(wire["pcap"], validate=True))
+                        fields = ("dns.id", "dns.flags.response", "dns.flags.rcode", "dns.qry.name", "dns.a", "dns.cname",
+                                  "dns.resp.ttl", "ip.src", "ip.dst", "udp.srcport", "udp.dstport")
+                        decoded = subprocess.check_output(
+                            ["tshark", "-n", "-r", str(capture), "-Y", "dns", "-T", "fields",
+                             *(option for field in fields for option in ("-e", field))], text=True, timeout=6)
+                        request, reply = [dict(zip(fields, line.split("\t"))) for line in decoded.splitlines()]
+                        self.assertIn(request["dns.flags.response"].lower(), {"0", "false"})
+                        self.assertIn(reply["dns.flags.response"].lower(), {"1", "true"})
+                        self.assertEqual(int(request["dns.id"], 16), wire["transaction_id"])
+                        self.assertEqual(request["dns.id"], reply["dns.id"])
+                        self.assertEqual((request["dns.qry.name"], reply["dns.qry.name"]), (name, name))
+                        self.assertEqual((request["ip.src"], request["ip.dst"]), (wire["client"], wire["server"]))
+                        self.assertEqual((reply["ip.src"], reply["ip.dst"]), (wire["server"], wire["client"]))
+                        self.assertEqual((reply["udp.srcport"], reply["udp.dstport"]), ("53", "49152"))
+                        self.assertEqual(reply["dns.flags.rcode"], wire_rcode)
+                        if name == DNS_ALIAS:
+                            self.assertEqual(reply["dns.a"], "203.0.113.42")
+                            self.assertEqual(reply["dns.cname"], DNS_NAME)
+                            self.assertTrue({"91", "137"} <= set(reply["dns.resp.ttl"].split(",")))
+                        else:
+                            self.assertFalse(reply["dns.a"] or reply["dns.cname"])
+                self.assertEqual(state.read_bytes(), before)
+            links_after = json.loads(subprocess.check_output(["ip", "-j", "link", "show"]))
+            self.assertEqual([link["ifname"] for link in links_after], [link["ifname"] for link in links_before])
+
     def test_controller_exit_stops_live_namespace(self):
         self.assertIsNotNone(shutil.which("tcpdump"))
-        with TemporaryDirectory(prefix="pt-runtime-cleanup-") as temporary:
-            folder = Path(temporary)
-            marker = folder / "capture-started"
-            stub = folder / "tcpdump"
-            stub.write_text(f"#!{sys.executable}\nfrom pathlib import Path\nfrom time import sleep\n"
-                            f"Path({str(marker)!r}).touch()\nsleep(20)\n")
-            stub.chmod(0o700)
-            env = {**os.environ, "PATH": str(folder) + os.pathsep + os.environ["PATH"]}
-            runner = "import shutil; from netsim.isolated_runtime import _run_worker; _run_worker(shutil.which('unshare'), shutil.which('python3'))"
-            with subprocess.Popen([sys.executable, "-c", runner], cwd=ROOT, env=env) as process:
-                try:
-                    _wait_for(marker.exists)
-                    descendants = _descendants(process.pid)
-                    self.assertGreaterEqual(len(descendants), 4)
-                finally:
-                    process.kill()
-                    process.wait(timeout=3)
-                _wait_for(lambda: not any(_running(pid) for pid in descendants), timeout=3)
+        cases = {"http": None}
+        if dns_tools():
+            cases["dns"] = {"hostname": DNS_NAME, "rcode": "NOERROR",
+                            "answers": [{"type": "A", "name": DNS_NAME, "value": "203.0.113.42", "ttl": 137}]}
+        runner = ("import json, shutil, sys; from netsim.isolated_runtime import _run_worker; "
+                  "_run_worker(shutil.which('unshare'), shutil.which('python3'), dns=json.loads(sys.argv[1]))")
+        for service, plan in cases.items():
+            with self.subTest(service=service), TemporaryDirectory(prefix="pt-runtime-cleanup-") as temporary:
+                folder = Path(temporary)
+                marker, stub = folder / "capture-started", folder / "tcpdump"
+                stub.write_text(f"#!{sys.executable}\nfrom pathlib import Path\nfrom time import sleep\n"
+                                f"Path({str(marker)!r}).touch()\nsleep(20)\n")
+                stub.chmod(0o700)
+                env = {**os.environ, "PATH": str(folder) + os.pathsep + os.environ["PATH"]}
+                with subprocess.Popen([sys.executable, "-c", runner, json.dumps(plan)], cwd=ROOT, env=env) as process:
+                    try:
+                        _wait_for(marker.exists)
+                        descendants = _descendants(process.pid)
+                        self.assertGreaterEqual(len(descendants), 4)
+                        if plan:
+                            names = [Path(f"/proc/{pid}/comm").read_text().strip() for pid in descendants if _running(pid)]
+                            self.assertIn("dnsmasq", names)
+                    finally:
+                        process.kill()
+                        process.wait(timeout=3)
+                    _wait_for(lambda: not any(_running(pid) for pid in descendants), timeout=3)
 
     def test_cancel_active_worker_and_reuse_slot(self):
+        for service in ("http", "dns") if dns_tools() else ("http",):
+            with self.subTest(service=service):
+                self.exercise_runtime_cancel(service)
+
+    def exercise_runtime_cancel(self, service):
+        dns = service == "dns"
+        initial, retry = (DNS_PAYLOAD, PAYLOAD) if dns else (PAYLOAD, PAYLOAD)
         with TemporaryDirectory(prefix="pt-runtime-cancel-") as temporary:
             folder = Path(temporary)
             marker, stub = folder / "capture-started", folder / "tcpdump"
@@ -237,11 +360,12 @@ class LiveRuntimeTests(unittest.TestCase):
                             f"Path({str(marker)!r}).touch()\nsleep(20)\n")
             stub.chmod(0o700)
             with patch.dict(os.environ, {"PATH": str(folder) + os.pathsep + os.environ["PATH"]}):
-                with self.engine(folder) as (url, state), ThreadPoolExecutor(max_workers=1) as pool:
+                fixture = configure_dns(build_lab()) if dns else None
+                with self.engine(folder, fixture) as (url, state), ThreadPoolExecutor(max_workers=1) as pool:
                     before = state.read_bytes()
                     probe = "/api/linux-runtime/probe"
                     cancel = "/api/linux-runtime/cancel"
-                    request = pool.submit(self.request, url, probe, PAYLOAD)
+                    request = pool.submit(self.request, url, probe, initial)
                     try:
                         _wait_for(marker.exists)
                         pid = json.loads((folder / "ready.json").read_text())["pid"]
@@ -256,7 +380,7 @@ class LiveRuntimeTests(unittest.TestCase):
                         self.assertEqual(self.request(url, cancel, {"job_id": job}, {"Origin": "http://test.invalid"})[0], 403)
                         self.assertEqual(self.request(url, cancel, {"job_id": "0"*32})[0], 409)
                         self.assertEqual(self.request(url, cancel, {"job_id": job, "extra": True})[0], 400)
-                        self.assertEqual(self.request(url, probe, PAYLOAD)[0], 409)
+                        self.assertEqual(self.request(url, probe, retry)[0], 409)
                         self.assertEqual(self.request(url, cancel, {"job_id": job})[0], 200)
                         status, result = request.result(timeout=5)
                         self.assertEqual(status, 409, result)
@@ -269,7 +393,7 @@ class LiveRuntimeTests(unittest.TestCase):
                         self.assertEqual(info["lifecycle"]["last"]["id"], job)
                         self.assertEqual(self.request(url, cancel, {"job_id": job})[0], 409)
                         stub.unlink()
-                        status, result = self.request(url, probe, PAYLOAD)
+                        status, result = self.request(url, probe, retry)
                         self.assertEqual(status, 200, result)
                         self.assertNotEqual(result["job_id"], job)
                         self.assertEqual(result["wire"]["status"], 200)
@@ -300,16 +424,27 @@ class LiveRuntimeTests(unittest.TestCase):
                     names = {tool.name for tool in (await client.list_tools()).tools}
                     self.assertIn("packet_tracker_linux_runtime", names)
                     self.assertEqual("packet_tracker_isolated_http" in names, writable)
+                    self.assertEqual("packet_tracker_isolated_dns" in names, writable)
                     self.assertEqual("packet_tracker_cancel_execution" in names, writable)
                     if writable:
                         reply = (await client.call_tool("packet_tracker_isolated_http", PAYLOAD)).model_dump(by_alias=True)
                         self.assertFalse(reply.get("isError"), reply)
                         proof = reply.get("structuredContent") or json.loads(reply["content"][0]["text"])
+                        self.assertTrue(proof.get("ok"), proof)
                         self.assertEqual(proof["wire"]["status"], 200)
+                        if dns_tools():
+                            reply = (await client.call_tool("packet_tracker_isolated_dns", {
+                                key: value for key, value in DNS_PAYLOAD.items() if key != "service"
+                            })).model_dump(by_alias=True)
+                            self.assertFalse(reply.get("isError"), reply)
+                            dns = reply.get("structuredContent") or json.loads(reply["content"][0]["text"])
+                            self.assertTrue(dns.get("ok"), dns)
+                            self.assertEqual(dns["wire"]["provider"], "dnsmasq")
+                            self.assertEqual(dns["wire"]["answers"][-1]["value"], "203.0.113.42")
                         result = (await client.call_tool("packet_tracker_cancel_execution", {"job_id": proof["job_id"]})).model_dump(by_alias=True)
                         payload = result.get("structuredContent") or json.loads(result["content"][0]["text"])
                         self.assertEqual(payload["status"], 409)
                         self.assertFalse(payload["ok"])
 
-        with TemporaryDirectory(prefix="pt-runtime-agent-") as folder, self.engine(Path(folder)) as (url, _):
+        with TemporaryDirectory(prefix="pt-runtime-agent-") as folder, self.engine(Path(folder), configure_dns(build_lab())) as (url, _):
             asyncio.run(exercise(int(url.rsplit(":", 1)[1])))

@@ -125,7 +125,11 @@ class InvestigationResumeTests(unittest.TestCase):
         self.act("owner", "save_progress")
         self.manager = Sessions(self.path)
         route = reference_package("routing")["reference_repair"][0]
-        self.act("networking", "set_static_route", change=route)
+        applied = self.act("networking", "set_static_route", change=route)
+        record, = applied["configuration_changes"]
+        self.assertEqual(record["id"], f"C{applied['revision']}")
+        self.manager = Sessions(self.path)
+        self.assertEqual(self.view("soc")["configuration_changes"], [record])
         continued = self.act("soc", "advance", seconds=15)
         recovered = next(row for row in continued["alerts"] if row["id"] == alert["id"])
         self.assertEqual(recovered["status"], "recovered")
@@ -142,8 +146,10 @@ class InvestigationResumeTests(unittest.TestCase):
         self.act("owner", "save_progress")
         revision, digests, old_snapshot = ReportArchive(self.path).read_checkpoint(self.ident, self.tokens["owner"])
         old_snapshot["progress"].pop("last_interface")
+        old_snapshot["progress"].pop("configuration_changes")
         older = Investigation.from_checkpoint(self.ident, revision, digests, old_snapshot)
         self.assertFalse(older.view("networking")["can_undo_interface_change"])
+        self.assertNotIn("configuration_changes", older.view("networking"))
 
         self.manager = Sessions(self.path)
         self.assertTrue(self.view("networking")["can_undo_interface_change"])

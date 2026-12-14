@@ -1,6 +1,6 @@
 # Enterprise SOC investigation
 
-Open **SOC investigation** and choose the reference, session, routing or interface case. The policy, session and interface cases use a private enterprise with 46 devices, 46 links, five departmental VLANs, separate service VLANs, redundant shared-service uplinks, and a perimeter firewall. **Start routing investigation** adds an alternate firewall uplink and a maintenance router for a 47-device, 48-link case. The lab models DHCP relay, internal DNS, web applications, SSH with RADIUS-backed authentication, syslog and SNMP. The external network exists inside the simulation.
+Open **SOC investigation** and choose the reference, session, routing, interface or DNS case. The policy, session, interface and DNS cases use a private enterprise with 46 devices, 46 links, five departmental VLANs, separate service VLANs, redundant shared-service uplinks, and a perimeter firewall. **Start routing investigation** adds an alternate firewall uplink and a maintenance router for a 47-device, 48-link case. The lab models DHCP relay, internal DNS, web applications, SSH with RADIUS-backed authentication, syslog and SNMP. The external network exists inside the simulation.
 
 ## Participant workflow
 
@@ -15,6 +15,36 @@ When the case provides **Objectives and hints**, open it to see the difficulty, 
 **Run clock** advances traffic in five-second batches while the panel is open. You can also advance 15 seconds or run an authorized manual check. Open another browser or desktop window and join with its workstation invitation if two participants are working together. A revision conflict tells you to refresh after the other participant changes the run.
 
 Each invitation grants one role in a private run on the local Packet Tracker server. The owner distributes workstation invitations. Participant responses expose authorized evidence and actions. The incident schedule, model credentials, grading keys, and reference repair remain private. The regular workspace and autosave are independent of each investigation.
+
+### Compare and cite configuration changes
+
+After previewing a Networking edit, expand **Configuration impact**. The setting comparison shows the exact before and after values. The probe comparison shows whether reachability and forwarding decisions changed for each selected check. **Changed IPv4 decisions** shows the forward or return leg, selected routes and next hops, egress interfaces, and the router ACL bindings and rules evaluated along the changed portion of the path. An **Unchanged** control means the observed outcome and captured decisions matched for that probe. **Inconclusive** means the comparison had no IPv4 transit to inspect or the observation limit prevented a complete match.
+
+Applying or undoing an edit records a change ID such as `C8` in the private run. SOC can inspect those entries and select any retained IDs under **Configuration changes to cite** before submitting the incident report. A cited entry includes the recorded edit, the modeled comparison, and IDs from the later live verification samples for probes whose results changed in the comparison. The verification IDs refer to operations observed after the edit. A cited change can describe an attempted or undone repair. Report scoring continues to use the cited failure, independent control and successful recovery samples.
+
+Saved progress keeps the eight most recent Networking edits and undo operations. The downloaded and retained report carries the cited entries, including the comparisons and later observation IDs. A preview runs against disposable copies and leaves the live revision and observations intact.
+
+### Optional independent forwarding verification
+
+On a Linux source engine, point `PACKETTRACKER_BATFISH_ASSETS` to an installed Batfish distribution with `allinone-bundle.jar` and its `questions` directory. The worker uses the Python environment at `venv/bin/python` inside that directory by default. Set `PACKETTRACKER_BATFISH_PYTHON` to another interpreter with pybatfish, or set `PACKETTRACKER_BATFISH_JAVA` to a compatible Java executable. Start Packet Tracker with those settings before recording the change.
+
+Networking opens **Incident report → Configuration change evidence**, expands an eligible edit and selects **Run Batfish**. On each side of the change, Batfish evaluates up to four TCP flows observed by the modeled probes. The worker checks reachability, routed hops and selected static next hops on both legs. It checks the evaluated router ACL on a modeled ACL denial. The result records the exact change and revision, the two snapshot digests, the input digest, the analyzer and client versions, and the JAR digest. **Indeterminate analyzer traces and snapshots with parser issues appear as inconclusive.** Parser status and issue records remain in the evidence.
+
+SOC can cite the same change in the completed incident report. The report carries the independent verdicts and the later modeled verification observations. Assessment still uses the challenge rubric and its modeled observations. Analyzer input files are kept in the private checkpoint while the change remains eligible. Older changes without captured inputs stay available for ordinary modeled review.
+
+The provisioned engine runs one isolated analyzer at a time, with a 768 MiB Java heap and a 75-second deadline. The worker uses a private Linux network and PID namespace. The engine's control pipe lets the worker stop when its controller exits. Static snapshots export the supported IPv4 forwarding configuration and omit device accounts and application credentials. An unsupported configuration or the input retention limit can make a change ineligible for this check.
+
+### Cite an isolated DNS check
+
+Start the local engine with `PACKETTRACKER_LINUX_RUNTIME=1` before opening or advancing a case. It also needs `dnsmasq`, BIND `dig` and the shared Linux namespace tools. **Start DNS investigation** is a reference case with a portal lookup, an independent IT control and the existing management policy. Its modeled recovery and scoring work in the ordinary simulator. [Linux provider requirements](ISOLATED_RUNTIME.md)
+
+1. On the Networking workstation, open **Traffic**, select **Packets for #ID** on a DNS observation, then choose **Verify isolated DNS**.
+2. The result identifies the original hostname, resolver, both model paths, simulated time, observation ID and captured revision. A recorded denial shows its policy reason and leaves the worker idle. An allowed observation runs one real lookup with its captured local DNS records. Use **Download isolated DNS PCAP** for the query and reply frames.
+3. In SOC, open that observation or select it under **Cite isolated DNS evidence** in **Incident report**. A completed, cited result includes the PCAP bytes and the input and capture digests. The retained report can reopen the file after restart. Scoring uses the modeled observations and recovery criteria.
+
+Networking can verify observations inside the same private run. Both workstations can read the results. The owner and SOC can reopen cited evidence in a retained report. Saved progress keeps up to 16 recent compatible inputs and eight completed checks. A result remains bound to its original revision and simulated time after a repair. A revision change during a live check prevents publication and asks the caller to refresh.
+
+The captured input records the actual modeled resolver and its policy decision for the observed source port. An input digest covers the run ID, observation, captured revision, time, packet references and DNS decision. The PCAP has its own SHA-256. The real worker uses temporary Ethernet endpoints and a generated local record set. Eligible inputs cover a direct IPv4 UDP A lookup, a local CNAME chain ending at an A record, an undelegated NXDOMAIN or a denied modeled path. Referrals, a translated resolver and a stale cached answer that conflicts with the current records make an observation ineligible. [Provider and PCAP endpoints](ISOLATED_RUNTIME.md)
 
 ## Save and resume progress
 
@@ -54,7 +84,9 @@ The forwarder sends only to the local receiver and keeps the invitation at the s
 
 ## Creator workflow
 
-Open **Creator tools**, choose a profile and click **Edit example package**, or load a JSON file and click **Edit selected package**. Edit workload probes, scheduled changes, reference repairs, workstation assignments, editable device scopes and the expected evidence. The same form controls title, brief, difficulty, objectives, scoring weights and timed hints. The native topology comes from the selected package. Advanced recovery assertions use the JSON field. **Export challenge package** downloads the validated design as version-1 JSON. **Start from package** uses the currently edited package or the selected file to open a private session.
+Open **Creator tools**, choose a profile and click **Edit example package**, or load a JSON file and click **Edit selected package**. Edit workload probes, scheduled changes, reference repairs, workstation assignments, editable device scopes and the expected evidence. The same form controls title, brief, difficulty, objectives, scoring weights and timed hints. The native topology comes from the selected package. **Export challenge package** downloads the validated design as version-1 JSON. **Start from package** uses the currently edited package or the selected file to open a private session.
+
+Open **Recovery assertions** to edit the checks loaded from the package or select **Add assertion**. For **Routed path**, choose a transport probe and direction, then add ordered or excluded devices. Use **Move earlier** and **Move later** to set the required order. An open assertion marks its probe reference as unavailable if that probe was renamed, removed or changed to another kind. For **Service listener**, choose the device, service and listening state. For **Interface state**, choose the device and port, then set the administrative state, modeled line protocol or both. **Validate package** reports the results for both recovery samples.
 
 **Validate package** checks the schema and inspects the opening alert and evidence. When a reference repair is supplied, a disposable rehearsal uses the actual Networking actions, runs both recovery samples, and submits the SOC report with retained observations. A successful reference submission confirms the supplied workflow and maximum score in that opening state. Missing opening evidence leaves the submission unverified, and an action or recovery failure returns its reason. The creator can still start the structurally valid package and investigate those results.
 
@@ -102,7 +134,7 @@ Set `difficulty` to `beginner`, `intermediate` or `advanced`. Each hint has a un
 
 ### Network intent
 
-An optional `rubric.intents` list accepts up to 12 checks. Each has a unique `id`, a participant-facing `label` and a supported kind.
+An optional `rubric.intents` list accepts up to 12 checks. Each has a unique `id`, a participant-facing `label` and a supported kind. The HTTP schema and `packet_tracker_investigation_schema` expose `intents.kinds`, field length limits, path directions, the 16-device limit per waypoint list and supported listener services. Both authoring interfaces write the same version-1 fields.
 
 | Kind | Fields and evidence |
 | --- | --- |
@@ -135,6 +167,16 @@ Packages may contain fictional service credentials and the answer key. Share a w
 | `GET /api/cyber-range/investigation/events?run_id=ID&after=NUMBER&through=NUMBER&limit=NUMBER` | Versioned chronological operation pages and retention gaps for a live SOC invitation. The three cursor parameters are optional. |
 | `GET /api/cyber-range/investigation/metrics?run_id=ID` | SOC metrics in Prometheus text format. Counters count actual completed modeled operations and packet events. |
 
+Preview actions return an additive `impact` object with `version`, `basis`, `target`, `current_setting`, `proposed_setting` and `probes`. Probe entries identify the job and its two outcomes. Their `decisions` list gives changed portions of captured IPv4 transits with the direction and modeled hops. A hop can include the selected route and a router ACL's direction, interface, evaluated packet fields and matched rule or implicit decision. `capture_limited` and `omitted_details` expose the per-probe and serialized detail limits published in the schema. Both the browser and local MCP use this projection.
+
+SOC and Networking workstation views include `configuration_changes` after the first recorded edit. Each entry has `id`, `revision`, `time`, `action` and `impact`. SOC can pass an optional `change_citations` array of distinct retained IDs to `submit`. Selected entries gain `later_verification` with job IDs, simulated times and observation IDs in the assessment. The current revision and the SOC or Networking invitation remain required for the applicable mutations. Version-1 progress files and reports load with or without the optional evidence fields.
+
+Networking can call `analyze_configuration` with `run_id`, the current `revision` and a `change_id` listed in `analyzable_changes`. The same action is available through writable local `packet_tracker_investigation_action`. Its response is the Networking view with the new `independent_analysis` attached to the retained change. Results from earlier scopes stay bound to their captured inputs when an unrelated mutation advances the live revision. Repeating a completed analysis returns the existing result. The archived report projects the same object on any cited change.
+
+Use `verify_dns_observation` on the same action route with `run_id`, the current `revision`, the integer `observation` and a Networking bearer token. Packet Tracker derives the source, resolver and hostname from the recorded input. `GET /api/cyber-range/investigation?run_id=ID&observation=NUMBER` returns `can_verify_dns` for Networking when enabled or `dns_evidence` for either workstation once the check is retained. The record includes base64 `wire.pcap` for a real exchange. A recorded denial returns `outcome: "blocked"` and `wire: null`. The unfiltered view returns DNS evidence summaries. Submit distinct observation IDs in the SOC action's optional `dns_citations` array to include full results in the report. `GET /api/capabilities` advertises `investigation.dns_evidence`.
+
+Local MCP uses the existing `packet_tracker_investigation_action` and `packet_tracker_investigation_view` tools. Start the adapter with `--investigations --write --linux-runtime` to run the worker. Completed evidence can be read with the normal investigation tools and role invitation. Use `PT_CHECK_DNS=1` with `tools/check_investigation.cjs` for the GUI check. Use `PTS_TEST_LINUX_RUNTIME=1` with `tests/test_investigation_dns.py` for the live HTTP and stdio tests.
+
 All participant POST actions include `run_id`, `revision`, and the role's bearer token. The server publishes a candidate only after validation succeeds. Stale revisions return HTTP 409. Unauthorized actions return HTTP 403. The owner token closes the run. Networking uses `preview_service_state` or `set_service_state` with a `change` containing `kind: "service_state"`, `device`, `service` and a boolean `enabled`. `undo_service_change` restores the previous enabled state. For a service finding, SOC submits `service` and a device-local integer `endpoint_event` in place of `interface`. A service stop between baseline and failure can be cited directly or through the matching session close. Submission returns `report_storage.retained` with an error message if the archive write failed.
 
 For the creator, `validate` distinguishes package validity from the rehearsal outcome in `reference_attempt.status`. The values are `passed`, `failed` and `unverified`. The result provides a reference score when the rehearsal reaches submission, or a reason if it stops earlier. `export` returns a normalized `challenge` designed to be passed directly to `start`. Participant hint actions carry `hint_id`. Since both actions use the existing investigation endpoint, opt-in writable MCP can call them through `packet_tracker_investigation_action`.
@@ -160,4 +202,4 @@ PLAYWRIGHT_MODULE=/path/to/playwright-core PT_QT_PYTHON="$PWD/.build-env/bin/pyt
   QT_QPA_PLATFORM=xcb xvfb-run -a node tools/check_investigation.cjs
 ```
 
-The journal retains 512 completed operations, the simulator retains its newest 2,000 playback events and each endpoint retains 96 runtime events. Capture exports include the count of events outside retention. The native incident report grades structured evidence and verified policy. The summary is retained as written. Packet export is modeled JSON metadata. [Enterprise backlog](research/ENTERPRISE_SOC_ROADMAP.md)
+The journal retains 512 completed operations, the simulator retains its newest 2,000 playback events and each endpoint retains 96 runtime events. Capture exports include the count of events outside retention. The native incident report grades structured evidence and verified policy. The summary is retained as written. The modeled capture is JSON metadata. Cited isolated DNS checks can include their separate Ethernet PCAP. [Enterprise backlog](research/ENTERPRISE_SOC_ROADMAP.md)

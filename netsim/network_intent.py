@@ -7,6 +7,8 @@ from .simulation import label
 
 MAX_INTENTS = 12
 MAX_WAYPOINTS = 16
+MAX_ID_LENGTH = 32
+MAX_LABEL_LENGTH = 100
 INTERFACE_FLAGS = ("admin_up", "operational_up")
 KINDS = {
     "path": {"required": ["job", "direction"], "optional": ["through", "avoids"]},
@@ -20,6 +22,8 @@ def schema():
         "common_fields": ["id", "label", "kind"],
         "kinds": KINDS,
         "maximum": MAX_INTENTS,
+        "max_id_length": MAX_ID_LENGTH,
+        "max_label_length": MAX_LABEL_LENGTH,
         "path": {
             "job_kind": "transport", "directions": ["forward", "reply"],
             "delivery": "The transport probe must succeed in both directions",
@@ -44,8 +48,8 @@ def validate(intents, jobs, devices):
         required = {"id", "label", "kind", *KINDS[kind]["required"]}
         if not required <= intent.keys() or intent.keys() - required - set(KINDS[kind]["optional"]):
             raise LabError("missing or unexpected network intent fields")
-        ident = label(intent["id"], 32)
-        label(intent["label"], 100)
+        ident = label(intent["id"], MAX_ID_LENGTH)
+        label(intent["label"], MAX_LABEL_LENGTH)
         if ident in seen:
             raise LabError("duplicate network intent ID")
         seen.add(ident)

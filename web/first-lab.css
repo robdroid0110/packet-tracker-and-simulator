@@ -35,3 +35,10 @@
 .pt-mini-dialog .pt-inspect-data{margin:0}
 
 #workspace:has(#ptPhysicalWorkspace:not([hidden])) #ptPacketEnvelope{display:none}
+
+/* Classic PDU glyph: no protocol pill; actual event details remain accessible. */
+#ptPacketEnvelope.classic-pdu{padding:0;border:0;background:none;box-shadow:none;border-radius:0;width:22px;height:16px;pointer-events:auto;cursor:pointer;line-height:1;z-index:24}
+.classic-pdu-envelope{display:block;width:22px;height:16px;background:var(--pdu-color);clip-path:polygon(1px 1px,21px 1px,21px 15px,1px 15px)}
+.classic-pdu-envelope svg,.classic-pdu-envelope img{display:block;width:22px;height:16px}
+.classic-pdu-failed{position:absolute;right:-5px;bottom:-5px;color:#d20b0b;background:white;border:1px solid #b00;font:700 12px/11px Arial;width:12px;height:12px;text-align:center;border-radius:50%}
+#ptPacketEnvelope.classic-pdu:focus-visible{outline:2px solid #333;outline-offset:2px}

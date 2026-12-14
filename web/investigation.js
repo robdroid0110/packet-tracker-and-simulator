@@ -17,6 +17,7 @@
       <button id="invStartSession" type="button">Start session investigation</button>
       <button id="invStartRouting" type="button">Start routing investigation</button>
       <button id="invStartInterface" type="button">Start interface investigation</button>
+      <button id="invStartDns" type="button">Start DNS investigation</button>
       <details>
         <summary>Join a workstation</summary>
         <form id="invJoin">
@@ -51,6 +52,7 @@
           <option value="session">Session investigation</option>
           <option value="routing">Routing investigation</option>
           <option value="interface">Interface investigation</option>
+          <option value="dns">DNS investigation</option>
         </select></label>
         <button id="invExample" type="button">Download example package</button>
         <button id="invEditExample" type="button">Edit example package</button>
@@ -378,6 +380,42 @@
     const pages = element('div', undefined, parent);
     const detail = element('div', undefined, parent);
     let results = null;
+    async function showCapture(ident) {
+      const selected = access;
+      const result = await request({ ...selected, observation: ident });
+      if (!detail.isConnected || access !== selected) return;
+      const { dns_evidence, can_verify_dns, ...modeled } = result;
+      detail.replaceChildren();
+      element('h4', observationName(result.observation), detail);
+      if (result.observation.session_id) element('p', `Session ${result.observation.session_id}`, detail);
+      if (result.observation.authentication_packet) {
+        element('p', `Authentication packet #${result.observation.authentication_packet}`, detail);
+      }
+      if (result.observation.paths) {
+        table(detail, 'Observed routed paths', ['Direction', 'Device sequence'], [
+          ['Forward', pathLabel(result.observation.paths.forward)], ['Return', pathLabel(result.observation.paths.reply)]
+        ]);
+      }
+      renderAttachment(detail, result.observation.reason?.attachment);
+      if (result.omitted) element('p', `${result.omitted} packet events are outside capture retention.`, detail);
+      table(detail, 'Captured simulation events', ['Sequence', 'Protocol', 'From', 'To', 'Event'],
+        result.packets.map(packet => [packet.seq, packet.protocol, packet.source, packet.destination, packet.detail]));
+      button(detail, 'Download modeled capture', () => download(modeled, `observation-${ident}.json`));
+      if (dns_evidence) renderDnsEvidence(detail, dns_evidence);
+      if (can_verify_dns === false) element('p', 'Isolated DNS input is unavailable for this observation.', detail);
+      if (can_verify_dns) button(detail, 'Verify isolated DNS', () => perform(async () => {
+        stopClock();
+        try {
+          model = await request({ token: selected.token, body: { action: 'verify_dns_observation',
+            run_id: selected.run, revision: model.revision, observation: ident } });
+        } catch (error) {
+          if (error.status === 409) model = await request({ ...selected });
+          throw error;
+        }
+        await showCapture(ident);
+      }));
+      detail.scrollIntoView({ block: 'nearest' });
+    }
     const renderRows = () => {
       rows.replaceChildren();
       const entries = results?.observations ?? model.observations.slice().reverse()
@@ -387,26 +425,7 @@
           .join(' ').toLowerCase().includes(search.value.toLowerCase()));
       table(rows, results ? 'Retained operations' : 'Recent operations', ['ID', 'Time', 'Check', 'Path', 'Result', 'Capture'], entries
         .map(row => {
-          const capture = button(null, `Packets for #${row.id}`, () => perform(async () => {
-            const result = await request({ ...access, observation: row.id });
-            detail.replaceChildren();
-            element('h4', observationName(result.observation), detail);
-            if (result.observation.session_id) element('p', `Session ${result.observation.session_id}`, detail);
-            if (result.observation.authentication_packet) {
-              element('p', `Authentication packet #${result.observation.authentication_packet}`, detail);
-            }
-            if (result.observation.paths) {
-              table(detail, 'Observed routed paths', ['Direction', 'Device sequence'], [
-                ['Forward', pathLabel(result.observation.paths.forward)], ['Return', pathLabel(result.observation.paths.reply)]
-              ]);
-            }
-            renderAttachment(detail, result.observation.reason?.attachment);
-            if (result.omitted) element('p', `${result.omitted} packet events are outside capture retention.`, detail);
-            table(detail, 'Captured simulation events', ['Sequence', 'Protocol', 'From', 'To', 'Event'],
-              result.packets.map(packet => [packet.seq, packet.protocol, packet.source, packet.destination, packet.detail]));
-            button(detail, 'Download modeled capture', () => download(result, `observation-${row.id}.json`));
-            detail.scrollIntoView({ block: 'nearest' });
-          }));
+          const capture = button(null, `Packets for #${row.id}`, () => perform(() => showCapture(row.id)));
           return [row.id, `${row.time}s`, model.labels[row.job], `${row.source} → ${row.target}`,
             row.reason ? [row.reason.code, row.reason.device, row.reason.interface, row.reason.service,
               row.reason.route, row.reason.next_hop].filter(Boolean).join(' · ') :
@@ -472,6 +491,33 @@
       [port.device, port.interface, port.admin_up ? 'Up' : 'Down', port.powered ? 'On' : 'Off']));
   }
 
+  function renderDnsEvidence(parent, record) {
+    const { binding, modeled, wire } = record;
+    const details = element('details', undefined, parent);
+    details.open = true;
+    element('summary', `Isolated DNS evidence for #${binding.observation}`, details);
+    element('p', `${modeled.hostname} · ${modeled.source} → ${modeled.target} · ${binding.time}s simulated · revision ${binding.revision}`, details);
+    element('p', `Input SHA-256 ${binding.sha256.slice(0, 12)}…`, details).title = binding.sha256;
+    table(details, 'Captured DNS paths', ['Direction', 'Device sequence'], [
+      ['Forward', pathLabel(modeled.paths.forward)], ['Return', pathLabel(modeled.paths.reply)],
+    ]);
+    if (!wire) {
+      const reason = modeled.reason;
+      element('p', `Captured policy decision · ${[reason?.code, reason?.device, reason?.interface].filter(Boolean).join(' · ')} · Worker idle`, details);
+      return;
+    }
+    element('p', `dnsmasq ${wire.provider_version} · DNS ${wire.rcode} · ${wire.client} → ${wire.server} · ${wire.capture_bytes} capture bytes`, details);
+    element('p', `PCAP SHA-256 ${record.capture_sha256.slice(0, 12)}…`, details).title = record.capture_sha256;
+    if (wire.answers.length) {
+      table(details, 'Isolated DNS answers', ['Name', 'Type', 'Value', 'TTL (s)'],
+        wire.answers.map(row => [row.name, row.type, row.value, row.ttl]));
+    }
+    if (wire.pcap) button(details, 'Download isolated DNS PCAP', () => downloadFile(
+      Uint8Array.from(atob(wire.pcap), character => character.charCodeAt(0)),
+      `observation-${binding.observation}-dns.pcap`, 'application/vnd.tcpdump.pcap'
+    ));
+  }
+
   function input(parent, text, name, value = '') {
     const label = element('label', text, parent);
     const field = element('input', undefined, label);
@@ -528,10 +574,145 @@
     return `${result.transport.toUpperCase()}/${result.port} · ${result.listening ? 'Listening' : 'Closed'}`;
   }
 
+  function configurationTarget(target) {
+    const setting = target.kind === 'acl_rule' ? `${target.acl} rule ${target.sequence}`
+      : target.network || target.interface || target.service;
+    return `${target.device} · ${setting}`;
+  }
+
+  function configurationValue(target, setting) {
+    if (!setting) return 'Absent';
+    if (target.kind === 'static_route') return setting.next_hop || 'Unassigned';
+    if (target.kind === 'interface_state') return intentExpectation({ kind: 'interface', ...setting });
+    if (target.kind === 'service_state') return setting.listening ? 'Listening' : setting.enabled ? 'Enabled' : 'Stopped';
+    const ports = [portText(setting.source_port), portText(setting.destination_port)].filter(Boolean);
+    return [setting.action, setting.protocol, `${setting.src} → ${setting.dst}`, ...ports].join(' · ');
+  }
+
+  function forwardingDecisions(hops) {
+    if (!hops.length) return '—';
+    const list = element('ul');
+    for (const hop of hops) {
+      const route = hop.route;
+      const selection = route ? [route.network, route.next_hop && `via ${route.next_hop}`, hop.egress, route.source]
+        .filter(Boolean).join(' ') : '';
+      const result = hop.failure || (hop.delivered ? 'Delivered' : '');
+      const row = element('li', [hop.device, selection, result].filter(Boolean).join(' · '), list);
+      for (const filter of hop.filters) {
+        const rule = filter.rule ? `rule ${filter.rule.sequence}` : filter.match.replaceAll('_', ' ');
+        element('div', `${filter.interface} ${filter.direction} · ${filter.acl} ${rule} · ${filter.action}`, row);
+      }
+    }
+    return list;
+  }
+
+  function renderConfigurationImpact(parent, impact) {
+    const { target, current_setting: before, proposed_setting: after, probes } = impact;
+    const outcome = result => result.ok ? 'Success' : result.reason?.code || 'Failed';
+    const verdict = { changed: 'Changed', unchanged: 'Unchanged', inconclusive: 'Inconclusive' };
+    table(parent, 'Modeled setting comparison', ['Setting', 'Before', 'After'],
+      [[configurationTarget(target), configurationValue(target, before), configurationValue(target, after)]]);
+    table(parent, 'Modeled probe comparison', ['Probe', 'Before', 'After', 'Forwarding comparison'], probes.map(probe => [
+      probe.label, outcome(probe.current), outcome(probe.proposed),
+      [verdict[probe.comparison], probe.capture_limited && 'Trace limit reached', probe.omitted_details && 'Partial details']
+        .filter(Boolean).join(' · '),
+    ]));
+    const rows = probes.flatMap(probe => probe.decisions.map(decision => [
+      probe.label, [decision.flow.protocol.toUpperCase(), decision.flow.address,
+        decision.flow.destination_port && `port ${decision.flow.destination_port}`].filter(Boolean).join(' '),
+      decision.direction === 'reply' ? 'Return' : 'Forward',
+      forwardingDecisions(decision.current), forwardingDecisions(decision.proposed),
+    ]));
+    if (rows.length) {
+      table(parent, 'Changed IPv4 decisions', ['Probe', 'Request destination', 'Direction', 'Before', 'After'], rows)
+        .classList.add('inv-change-decisions');
+    }
+  }
+
+  function renderIndependentAnalysis(parent, analysis) {
+    const outcomes = { agreed: 'Agreed', disagreed: 'Disagreed', inconclusive: 'Inconclusive' };
+    const phases = [['before', 'Before'], ['after', 'After']];
+    element('p', `Batfish ${analysis.batfish} · Change ${analysis.binding.change_id} · Revision ${analysis.binding.change_revision}`, parent);
+    table(parent, 'Independent forwarding checks', ['Snapshot', 'Probe', 'Result', 'Details'], phases.flatMap(([key, label]) =>
+      analysis.snapshots[key].checks.map(check => [label, check.label, outcomes[check.status],
+        check.reason?.replaceAll('_', ' ') || `${check.native_outcome} · ${check.address}`])));
+    const routes = phases.flatMap(([key, label]) => analysis.snapshots[key].checks.flatMap(check => (check.routes || [])
+      .map(route => [label, check.label, route.direction === 'reply' ? 'Return' : 'Forward',
+        `${route.device} · ${route.prefix}`, route.packet_tracker, route.batfish.join(', ')])));
+    if (routes.length) {
+      table(parent, 'Independent next-hop checks', ['Snapshot', 'Probe', 'Direction', 'Route', 'Modeled', 'Batfish'], routes);
+    }
+    const inputs = element('details', undefined, parent);
+    element('summary', 'Independent snapshot details', inputs);
+    table(inputs, 'Forwarding input digests', ['Input', 'SHA-256'], [
+      ...phases.map(([key, label]) => [label, analysis.binding.snapshot_sha256[key]]),
+      ['Change inputs', analysis.binding.input_sha256],
+      ['Batfish JAR', analysis.jar_sha256],
+    ]);
+    for (const [key, label] of phases) {
+      const parser = analysis.snapshots[key].parser;
+      const problems = parser.files.filter(file => file.Status !== 'PASSED');
+      if (!problems.length && !parser.issues.length) continue;
+      element('h5', `${label} snapshot parser diagnostics`, inputs);
+      element('pre', JSON.stringify({ files: problems, issues: parser.issues }, null, 2), inputs)
+        .classList.add('inv-parser-diagnostics');
+    }
+  }
+
+  function renderConfigurationChanges(parent, records, { cite = false, analyze = false } = {}) {
+    if (!records?.length) return;
+    const group = element('details', undefined, parent);
+    group.className = 'inv-configuration-changes';
+    element('summary', cite ? 'Configuration changes to cite' : 'Configuration change evidence', group);
+    for (const record of records) {
+      if (cite) {
+        const label = element('label', undefined, group);
+        const checkbox = element('input', undefined, label);
+        checkbox.type = 'checkbox';
+        checkbox.name = 'change_citations';
+        checkbox.value = record.id;
+        element('span', `Cite ${record.id}`, label);
+      }
+      const row = element('details', undefined, group);
+      row.dataset.changeId = record.id;
+      const action = record.action === 'undone' ? 'Undone' : 'Applied';
+      element('summary', `${record.id} · ${action} · ${configurationTarget(record.impact.target)} · ${record.time}s`, row);
+      function show() {
+        if (!row.open) return;
+        row.removeEventListener('toggle', show);
+        if (record.independent_analysis) {
+          renderIndependentAnalysis(row, record.independent_analysis);
+        } else if (analyze && model.analyzable_changes?.includes(record.id)) {
+          button(row, `Run Batfish for ${record.id}`, async () => {
+            if (!await change('analyze_configuration', { change_id: record.id })) return;
+            const refreshed = parent.querySelector(`[data-change-id="${record.id}"]`);
+            if (refreshed) {
+              refreshed.parentElement.open = true;
+              refreshed.open = true;
+              refreshed.querySelector('summary')?.focus();
+            }
+          });
+        } else if (record.analysis_input?.unavailable) {
+          element('p', record.analysis_input.unavailable, row);
+        }
+        renderConfigurationImpact(row, record.impact);
+        if (record.later_verification?.length) {
+          const labels = new Map(record.impact.probes.map(probe => [probe.job, probe.label]));
+          table(row, 'Later verification observations', ['Probe', 'Time', 'Observation'],
+            record.later_verification.map(item => [labels.get(item.job), `${item.time}s`, `#${item.observation}`]));
+        }
+      }
+      row.addEventListener('toggle', show);
+    }
+  }
+
   function preview(comparison, action, proposed, title) {
     perform(async () => {
+      comparison.replaceChildren();
+      const pending = element('div', undefined, comparison);
       const result = await request({ token: access.token, body: { action,
         run_id: access.run, revision: model.revision, change: proposed } });
+      if (!pending.isConnected) return;
       comparison.replaceChildren();
       const outcome = row => row.ok ? 'Success' : row.reason?.code || 'Failed';
       table(comparison, title, ['Check', 'Expected', 'Current', 'Proposed'], result.preview.map(row =>
@@ -549,6 +730,15 @@
             const summary = result => `${result.met ? 'Passed' : 'Failed'} · ${intentEvidence({ assertion, evidence: result.evidence })}`;
             return [assertion.label, intentExpectation(assertion), summary(current), summary(after)];
           }));
+      }
+      if (result.impact) {
+        const detail = element('details', undefined, comparison);
+        element('summary', 'Configuration impact', detail);
+        detail.addEventListener('toggle', function show() {
+          if (!detail.open) return;
+          detail.removeEventListener('toggle', show);
+          renderConfigurationImpact(detail, result.impact);
+        });
       }
       comparison.scrollIntoView({ block: 'nearest' });
     });
@@ -579,6 +769,7 @@
         element('button', 'Preview policy change', form).value = 'preview';
         element('button', 'Apply policy change', form).value = 'apply';
         const comparison = element('div', undefined, editor);
+        form.addEventListener('input', () => comparison.replaceChildren());
         form.addEventListener('submit', event => {
           event.preventDefault();
           const values = Object.fromEntries(new FormData(form));
@@ -615,6 +806,7 @@
       element('button', 'Preview route change', form).value = 'preview';
       element('button', 'Apply route change', form).value = 'apply';
       const comparison = element('div', undefined, editor);
+      form.addEventListener('input', () => comparison.replaceChildren());
       form.addEventListener('submit', event => {
         event.preventDefault();
         const proposed = { kind: 'static_route', device: route.device, network: route.network, next_hop: hop.value.trim() };
@@ -729,7 +921,10 @@
       return;
     }
     button(parent, 'Verify recovery and policy', () => { stopClock(); change('verify'); });
-    if (model.role !== 'soc') return;
+    if (model.role !== 'soc') {
+      renderConfigurationChanges(parent, model.configuration_changes, { analyze: true });
+      return;
+    }
     const form = element('form', undefined, parent);
     form.className = 'inv-report-form';
     input(form, 'Affected device', 'device');
@@ -765,12 +960,29 @@
     note.name = 'summary';
     note.maxLength = 1600;
     note.required = true;
+    renderConfigurationChanges(form, model.configuration_changes, { cite: true });
+    if (model.dns_evidence?.length) {
+      const citations = element('fieldset', undefined, form);
+      element('legend', 'Cite isolated DNS evidence', citations);
+      for (const record of model.dns_evidence) {
+        const ident = record.binding.observation;
+        const label = element('label', `Observation #${ident} · ${record.wire?.rcode || record.modeled.reason?.code}`, citations);
+        const checkbox = element('input');
+        checkbox.type = 'checkbox';
+        checkbox.name = 'dns_citations';
+        checkbox.value = ident;
+        label.prepend(checkbox);
+      }
+    }
     const submit = element('button', 'Submit incident report', form);
     submit.disabled = !model.verification?.passed;
     form.addEventListener('submit', event => {
       event.preventDefault();
-      const values = Object.fromEntries(new FormData(form));
+      const data = new FormData(form);
+      const values = Object.fromEntries(data);
       delete values.component;
+      if (data.has('change_citations')) values.change_citations = data.getAll('change_citations');
+      if (data.has('dns_citations')) values.dns_citations = data.getAll('dns_citations').map(Number);
       for (const key of ['baseline', 'failure', 'control']) values[key] = Number(values[key]);
       if (values.endpoint_event !== undefined) values.endpoint_event = Number(values.endpoint_event);
       change('submit', values);
@@ -809,6 +1021,8 @@
       Object.entries(report.evidence).map(([kind, row]) => [kind, `#${row.id}`, `${row.time}s`,
         `${row.source} → ${row.target}`, row.reason?.code || row.outcome || (row.ok ? 'Success' : 'Failed')]));
     renderAttachment(parent, report.evidence.failure?.reason?.attachment);
+    renderConfigurationChanges(parent, report.configuration_changes);
+    for (const item of report.dns_evidence || []) renderDnsEvidence(parent, item);
     element('p', report.summary, parent);
     if (report.endpoint_evidence) {
       const { device, event } = report.endpoint_evidence;
@@ -922,6 +1136,7 @@
           rows.delete(row);
           row.remove();
           add.disabled = false;
+          add.focus();
           invalidateValidation();
         });
         const updateHeading = () => { heading.textContent = describe(read()); };
@@ -932,6 +1147,10 @@
       row.addEventListener('toggle', () => { if (row.open && row.children.length === 1) mount(); });
       row.open = open;
       add.disabled = rows.size >= limit;
+      if (open) {
+        mount();
+        row.querySelector('input, select')?.focus();
+      }
     }
     for (const item of entries) addRow(item, false);
     return () => Array.from(rows.values(), read => read());
@@ -1141,9 +1360,146 @@
       return { affected: affected.value, control: control.value, device: findingDevice.value, ...readComponent(),
         recovery_checks: Object.fromEntries(checks.map(item => [item.job, item.expected])) };
     };
-    return () => ({ jobs: jobs(), changes: scheduled(), start_at: startAt.valueAsNumber,
+    return { jobs, read: () => ({ jobs: jobs(), changes: scheduled(), start_at: startAt.valueAsNumber,
       reference_repair: repair().map(item => item.change), editable_interfaces: interfaces(),
-      editable_acls: acls(), editable_services: services(), editable_routes: routes(), workstations: workstations(), rubric: rubric() });
+      editable_acls: acls(), editable_services: services(), editable_routes: routes(), workstations: workstations(), rubric: rubric() }) };
+  }
+
+  function intentWaypoints(parent, title, names, selected, limit, ordered) {
+    const group = element('fieldset', undefined, parent);
+    element('legend', title, group);
+    const list = element(ordered ? 'ol' : 'ul', undefined, group);
+    const add = button(group, ordered ? 'Add required waypoint' : 'Add excluded waypoint', () => {
+      row('').focus();
+      refresh();
+      invalidateValidation();
+    });
+    function refresh() {
+      add.disabled = list.children.length >= limit;
+      if (!ordered) return;
+      for (const item of list.children) {
+        item.querySelector('[data-move="earlier"]').disabled = !item.previousElementSibling;
+        item.querySelector('[data-move="later"]').disabled = !item.nextElementSibling;
+      }
+    }
+    function row(value) {
+      const item = element('li', undefined, list);
+      const pick = select(item, 'Waypoint device', 'waypoint', [['', 'Choose a device'], ...names.map(name => [name, name])]);
+      pick.value = value;
+      const controls = element('div', undefined, item);
+      if (ordered) {
+        const earlier = button(controls, 'Move earlier', () => move(item.previousElementSibling, item));
+        const later = button(controls, 'Move later', () => move(item, item.nextElementSibling));
+        earlier.dataset.move = 'earlier';
+        later.dataset.move = 'later';
+        function move(first, second) {
+          list.insertBefore(second, first);
+          refresh();
+          pick.focus();
+          invalidateValidation();
+        }
+      }
+      button(controls, 'Remove waypoint', () => {
+        const next = (item.nextElementSibling || item.previousElementSibling)?.querySelector('select');
+        item.remove();
+        refresh();
+        (next || add).focus();
+        invalidateValidation();
+      });
+      return pick;
+    }
+    for (const value of selected) row(value);
+    refresh();
+    return () => [...list.querySelectorAll('select')].map(pick => pick.value);
+  }
+
+  function recoveryIntentEditor(form, challenge, schema, getJobs) {
+    const devices = challenge.network.devices;
+    const names = Object.keys(devices).sort();
+    const types = { path: 'Routed path', listener: 'Service listener', interface: 'Interface state' };
+    const kindChoices = Object.keys(schema.kinds).map(kind => [kind, types[kind]]);
+    const stateChoices = [['true', 'Up'], ['false', 'Down']];
+    const asBoolean = value => value === 'true';
+    const updateProbe = (field, value = field.value, jobs = getJobs()) => {
+      const choices = new Map(jobs.filter(job => job.kind === schema.path.job_kind && job.id)
+        .map(job => [job.id, job.label && job.label !== job.id ? `${job.label} · ${job.id}` : job.id]));
+      const missing = value && !choices.has(value);
+      field.replaceChildren(new Option('Choose a transport probe', ''), ...Array.from(choices, ([id, label]) => new Option(label, id)));
+      if (missing) field.add(new Option(`${value} · unavailable`, value));
+      field.value = value;
+      field.setCustomValidity(missing ? 'Choose a transport probe from the current draft.' : '');
+    };
+    const refresh = () => {
+      const fields = form.querySelectorAll('[data-intent-probe]');
+      if (!fields.length) return;
+      const jobs = getJobs();
+      for (const field of fields) updateProbe(field, field.value, jobs);
+    };
+    const read = draftList(form, 'Recovery assertions', 'assertion', challenge.rubric.intents || [], schema.maximum,
+      () => ({ kind: 'path', direction: schema.path.directions[0] }),
+      assertion => assertion.label || assertion.id || types[assertion.kind] || 'New assertion', (parent, item) => {
+        const id = input(parent, 'Assertion ID', 'id', item.id);
+        id.maxLength = schema.max_id_length;
+        const label = input(parent, 'Assertion name', 'label', item.label);
+        label.maxLength = schema.max_label_length;
+        const type = select(parent, 'Assertion type', 'kind', kindChoices);
+        type.value = item.kind;
+        const fields = element('div', undefined, parent);
+        let readFields;
+        function render(values) {
+          fields.replaceChildren();
+          if (type.value === 'path') {
+            const probe = select(fields, 'Transport probe', 'job', []);
+            probe.dataset.intentProbe = '';
+            updateProbe(probe, values.job || '');
+            probe.addEventListener('focus', () => updateProbe(probe));
+            probe.addEventListener('change', () => probe.setCustomValidity(''));
+            const direction = select(fields, 'Path direction', 'direction', schema.path.directions.map(value =>
+              [value, value === 'reply' ? 'Return' : 'Forward']));
+            direction.value = values.direction || schema.path.directions[0];
+            const waypoints = element('div', undefined, fields);
+            waypoints.className = 'inv-intent-waypoints';
+            const limit = schema.path.maximum_waypoints_per_list;
+            const through = intentWaypoints(waypoints, 'Ordered waypoints', names, values.through || [], limit, true);
+            const avoids = intentWaypoints(waypoints, 'Excluded waypoints', names, values.avoids || [], limit, false);
+            readFields = () => {
+              const path = { job: probe.value, direction: direction.value };
+              for (const [key, picks] of [['through', through()], ['avoids', avoids()]]) {
+                if (picks.length || Object.hasOwn(values, key)) path[key] = picks;
+              }
+              return path;
+            };
+            return;
+          }
+          const device = select(fields, 'Assertion device', 'device', [['', 'Choose a device'], ...names.map(name => [name, name])]);
+          device.value = values.device || '';
+          const settings = element('div', undefined, fields);
+          settings.className = 'inv-intent-fields';
+          let readSettings;
+          function selectSettings(settingsValues) {
+            settings.replaceChildren();
+            const { required, optional } = schema.kinds[type.value];
+            readSettings = draftFields(settings, settingsValues, required.filter(key => key !== 'device'), optional, {
+              service: { label: 'Modeled service', choices: schema.listener.services },
+              listening: { label: 'Listening state', choices: [['true', 'Listening'], ['false', 'Stopped']], parse: asBoolean },
+              interface: { label: 'Assertion interface', choices: Object.keys(devices[device.value]?.interfaces || {}).sort() },
+              admin_up: { label: 'Administrative state', choices: stateChoices, placeholder: 'Any state', parse: asBoolean },
+              operational_up: { label: 'Line protocol', choices: stateChoices, placeholder: 'Any state', parse: asBoolean },
+            });
+          }
+          if (type.value === 'interface') {
+            device.addEventListener('change', () => {
+              selectSettings({ ...readSettings(), interface: '' });
+            });
+          }
+          selectSettings(values);
+          readFields = () => ({ device: device.value, ...readSettings() });
+        }
+        type.addEventListener('change', () => render({}));
+        render(item);
+        return () => ({ id: id.value, label: label.value, kind: type.value, ...readFields() });
+      });
+    return { read, refresh };
   }
 
   async function editPackage(challenge) {
@@ -1151,6 +1507,11 @@
     if (challenge?.format !== schema.format || challenge.version !== schema.version || !challenge.rubric?.recovery_checks ||
         !challenge.network?.devices || !Array.isArray(challenge.jobs) || !Array.isArray(challenge.changes) || !challenge.workstations) {
       throw new Error('Select an investigation challenge with a rubric.');
+    }
+    const intents = challenge.rubric.intents || [];
+    if (!Array.isArray(intents) || intents.some(intent => !Object.hasOwn(schema.intents.kinds, intent?.kind) ||
+        ['through', 'avoids'].some(key => Object.hasOwn(intent, key) && !Array.isArray(intent[key])))) {
+      throw new Error('Select a challenge with supported recovery assertion types and waypoint lists.');
     }
     const rules = schema.authoring;
     const editor = byId('invEditor');
@@ -1180,11 +1541,7 @@
       criterion.id, numberField(scoring, `${criterion.id} points`, criterion.id,
         challenge.rubric.weights?.[criterion.id] ?? criterion.default, rules.max_weight),
     ]));
-    const assertionOptions = element('details', undefined, form);
-    element('summary', 'Recovery assertions', assertionOptions);
-    const assertions = element('textarea', undefined, element('label', 'Recovery assertions (JSON)', assertionOptions));
-    assertions.value = JSON.stringify(challenge.rubric.intents || [], null, 2);
-    assertions.rows = 6;
+    const assertions = recoveryIntentEditor(form, challenge, schema.intents, workload.jobs);
 
     const hints = element('details', undefined, form);
     element('summary', 'Timed workstation hints', hints);
@@ -1212,17 +1569,18 @@
     editor.hidden = false;
     invalidateValidation();
     readDraft = () => {
+      assertions.refresh();
       const invalid = form.querySelector('input:invalid, select:invalid, textarea:invalid');
       if (invalid) {
         for (let group = invalid.closest('details'); group; group = group.parentElement.closest('details')) group.open = true;
         invalid.reportValidity();
         throw new Error('Complete the highlighted challenge field.');
       }
-      const scenario = workload();
+      const scenario = workload.read();
       const draft = {
         ...challenge, ...scenario, title: title.value, brief: briefing.value,
         objectives: objectives.value.split('\n').map(text => text.trim()).filter(Boolean),
-        rubric: { ...scenario.rubric, intents: JSON.parse(assertions.value),
+        rubric: { ...scenario.rubric, intents: assertions.read(),
           weights: Object.fromEntries(Object.entries(weights).map(([key, field]) => [key, field.valueAsNumber])) },
         hints: Array.from(hintRows.children, row => {
           const values = Object.fromEntries(Array.from(row.querySelectorAll('[name]'), field => [field.name, field.value]));
@@ -1242,6 +1600,7 @@
   byId('invStartSession').addEventListener('click', () => perform(() => start({ profile: 'session' })));
   byId('invStartRouting').addEventListener('click', () => perform(() => start({ profile: 'routing' })));
   byId('invStartInterface').addEventListener('click', () => perform(() => start({ profile: 'interface' })));
+  byId('invStartDns').addEventListener('click', () => perform(() => start({ profile: 'dns' })));
   byId('invJoin').addEventListener('submit', event => {
     event.preventDefault();
     const values = new FormData(event.currentTarget);

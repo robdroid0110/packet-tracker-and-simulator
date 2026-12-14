@@ -37,6 +37,10 @@ The Linux engine now exposes the health fixture through HTTP and local MCP. Afte
 
 The provider uses ephemeral documentation addresses on its actual wire. The native model supplies the separate routing and policy decision. A third-party router image, general packet bridge or shared external network would need a distinct provider and validation. [Linux virtual Ethernet](https://man7.org/linux/man-pages/man4/veth.4.html)
 
+### Optional isolated DNS provider
+
+The same Linux worker slot supports a real UDP A lookup after the modeled forward path, return path and DNS listener pass. A disposable `dnsmasq` receives only the selected query's modeled A and CNAME inputs. It can also answer NXDOMAIN for a selected undelegated missing name. The worker records the query and reply on its private veth link using a fresh client and daemon for each run. TShark decoded the transaction IDs, names, RCODEs, A and CNAME values and TTLs. A reply-only ACL and disabled listener both blocked startup. [Provider and API](../ISOLATED_RUNTIME.md) · [Measurements](ENTERPRISE_PERFORMANCE.md#isolated-linux-dns-provider)
+
 ### OpenTelemetry observation export
 
 The optional forwarder maps each retained operation and retention gap to an OTLP/HTTP JSON log. The resource identifies the run, while attributes keep the operation ID, simulated timestamps, outcomes and evidence references. Worker wall-clock collection time is recorded as `observedTimeUnixNano`. The endpoint and Collector are separate processes. The simulator remains responsible for generating and authorizing the modeled evidence. [OTLP specification](https://opentelemetry.io/docs/specs/otlp/) · [Log data model](https://opentelemetry.io/docs/specs/otel/logs/data-model/)
@@ -76,11 +80,11 @@ The three-node comparison used the same synthetic client, gateway and HTTP serve
 | TCP destination-port denial | `acl_in_denied` at the router's ingress interface | The client timed out and the forwarding rule counted one dropped packet |
 | Restored path | HTTP 200 | HTTP 200 from the actual service |
 
-The working-tree sample took 1.61 seconds wall time, including the bounded denied request. The gateway worker peaked at 24.75 MiB RSS. The comparison covers one routed IPv4/TCP rule and its reversal. Broader ACL semantics, routing protocol convergence, Batfish validation and live hybrid links remain open. Run `python3 tools/compare_namespace_policy.py` on Linux with user namespaces, `ip`, `nsenter` and `nft`. [Probe](../tools/compare_namespace_policy.py) · [Measured result](performance/namespace-policy-comparison.json)
+The original sample took 1.61 seconds wall time, including the bounded denied request. The gateway worker peaked at 24.75 MiB RSS. That sample covers one routed IPv4/TCP rule and its reversal. The expanded benchmark below evaluates both directions. Run `python3 tools/compare_namespace_policy.py` on Linux with user namespaces, `ip`, `nsenter` and `nft`. [Probe](../tools/compare_namespace_policy.py) · [Original measurement](performance/namespace-policy-comparison.json)
 
 ### Independent bidirectional forwarding (2026-12-06)
 
-The optional Batfish harness exported eight isolated static IPv4/Ethernet snapshots of the 47-device, 48-link synthetic enterprise. Batfish 2026.08.27.3685 and pybatfish 2026.9.17.3748 parsed all 47 nodes per snapshot with no reported initialization issues. Of 21 explicitly selected TCP flow comparisons, 19 agreed, two were inconclusive and zero disagreed. In both stale-next-hop scenarios the selected next hop and routed prefix agree, but Batfish returns `INSUFFICIENT_INFO`; this is not independent proof of delivery failure.
+The Batfish harness exported eight static IPv4/Ethernet snapshots of the 47-device, 48-link synthetic enterprise. Batfish 2026.08.27.3685 and pybatfish 2026.9.17.3748 parsed all 47 nodes per snapshot with no reported initialization issues. Of 21 selected TCP flow comparisons, 19 agreed, two were inconclusive and zero disagreed. In both stale-next-hop scenarios the selected next hop and prefix matched. Batfish reported `INSUFFICIENT_INFO` for delivery, so those two checks retain the inconclusive classification. [Snapshot format](https://batfish.readthedocs.io/en/latest/formats.html) · [Batfish flow dispositions](https://github.com/batfish/batfish/blob/master/docs/flow_dispositions/README.md)
 
 | Scenario | Forward leg | Return leg | Comparison |
 | --- | --- | --- | --- |
@@ -91,11 +95,11 @@ The optional Batfish harness exported eight isolated static IPv4/Ethernet snapsh
 | Stale return next hop | Accepted | Insufficient information | Inconclusive |
 | Alternate return uplink | Accepted | Accepted via alternate next hop | Agreed |
 
-Every reported trace row now requires the appropriate forward and reply evidence, exact modeled routed nodes, and matching ACL name, direction and device on a denial. Static partner route next hops must match per trace rather than in the union of traces. Empty, contradictory or potentially truncated evidence cannot count as agreement. Source-selection failures are outside this contract. This is a selected-flow static comparison, not exhaustive symbolic equivalence or a dynamic protocol convergence test.
+The harness compares forward and reply evidence, exact routed nodes, and the ACL name, direction and device on a denial. It requires the selected static next hop in every applicable trace. The reported scope is selected TCP flows over static IPv4. Source selection, dynamic protocol convergence and exhaustive policy equivalence need separate tests.
 
-The analyzer ran in a private PID/network namespace using a 768 MiB Java heap cap, two active processors, no external network interfaces, and a temporary directory. Final wall time was 16.53 s, with 992.09 MiB peak analyzer RSS (not total system memory). Exit 3 denotes inconclusive checks; exit 1 denotes disagreements. The analyzer is optional and has no idle cost in the simulator.
+The analyzer ran in private PID and loopback-only network namespaces, with a 768 MiB Java heap cap and two active processors. The Dec 11 recorded run took 15.85 s, with 980.67 MiB peak analyzer process RSS. Exit 3 denotes inconclusive checks and exit 1 denotes disagreements. The analyzer starts on demand. [Resource measurements](ENTERPRISE_PERFORMANCE.md#independent-configuration-analysis)
 
-The separate three-node Linux kernel test independently reproduced forward and return-only policy denial, stale static next hop, link outage and recovery. Return TCP source-port 80 denial incremented the isolated nftables counter; the reverse route lookup selected 192.0.2.99, and the client timed out. Both repairs returned HTTP 200. Full Linux comparison time was 3.63 s. This is a private veth experiment, not packet transmission through the simulated topology. No root host permission or external network was required.
+The separate three-node Linux kernel test reproduced forward and return-only policy denial, stale static next hop, link outage and recovery over private veth links. Return TCP source-port 80 denial incremented the isolated nftables counter. The stale reverse route selected `192.0.2.99` and the client timed out. Both repairs returned HTTP 200. The recorded run took 3.65 s. Screen recording (local development evidence; not distributed)
 
 [Batfish harness](../tools/compare_batfish.py) · [Linux harness](../tools/compare_namespace_policy.py) · [Batfish evidence](performance/batfish-bidirectional.json) · [Linux evidence](performance/namespace-bidirectional.json)
 

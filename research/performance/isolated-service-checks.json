@@ -1,0 +1,285 @@
+{
+  "http": {
+    "service": "http",
+    "engine": "source",
+    "devices": 46,
+    "samples": {
+      "denied": [
+        {
+          "api_ms": 14.96,
+          "capture_bytes": 0
+        },
+        {
+          "api_ms": 12.77,
+          "capture_bytes": 0
+        },
+        {
+          "api_ms": 19.2,
+          "capture_bytes": 0
+        },
+        {
+          "api_ms": 9.51,
+          "capture_bytes": 0
+        },
+        {
+          "api_ms": 13.54,
+          "capture_bytes": 0
+        }
+      ],
+      "allowed": [
+        {
+          "api_ms": 540.36,
+          "elapsed_ms": 519.83,
+          "cpu_ms": 166.98,
+          "capture_bytes": 1268,
+          "client_peak_rss_kib": 20892,
+          "child_peak_rss_kib": 21148
+        },
+        {
+          "api_ms": 569.86,
+          "elapsed_ms": 552.36,
+          "cpu_ms": 160.66,
+          "capture_bytes": 1268,
+          "client_peak_rss_kib": 20960,
+          "child_peak_rss_kib": 21428
+        },
+        {
+          "api_ms": 580.4,
+          "elapsed_ms": 564.52,
+          "cpu_ms": 172.48,
+          "capture_bytes": 1268,
+          "client_peak_rss_kib": 20740,
+          "child_peak_rss_kib": 20788
+        },
+        {
+          "api_ms": 548.08,
+          "elapsed_ms": 536.26,
+          "cpu_ms": 188.22,
+          "capture_bytes": 1268,
+          "client_peak_rss_kib": 20852,
+          "child_peak_rss_kib": 21436
+        },
+        {
+          "api_ms": 622.82,
+          "elapsed_ms": 605.21,
+          "cpu_ms": 200.52,
+          "capture_bytes": 1268,
+          "client_peak_rss_kib": 20252,
+          "child_peak_rss_kib": 21244
+        }
+      ]
+    }
+  },
+  "dns": {
+    "service": "dns",
+    "engine": "source",
+    "devices": 46,
+    "samples": {
+      "denied": [
+        {
+          "api_ms": 15.11,
+          "capture_bytes": 0
+        },
+        {
+          "api_ms": 16.41,
+          "capture_bytes": 0
+        },
+        {
+          "api_ms": 11.88,
+          "capture_bytes": 0
+        },
+        {
+          "api_ms": 12.76,
+          "capture_bytes": 0
+        },
+        {
+          "api_ms": 13.26,
+          "capture_bytes": 0
+        }
+      ],
+      "a": [
+        {
+          "api_ms": 249.54,
+          "elapsed_ms": 233.86,
+          "cpu_ms": 171,
+          "capture_bytes": 262,
+          "client_peak_rss_kib": 20328,
+          "child_peak_rss_kib": 20368,
+          "provider_version": "2.93"
+        },
+        {
+          "api_ms": 223.25,
+          "elapsed_ms": 210.63,
+          "cpu_ms": 168.57,
+          "capture_bytes": 262,
+          "client_peak_rss_kib": 20528,
+          "child_peak_rss_kib": 20528,
+          "provider_version": "2.93"
+        },
+        {
+          "api_ms": 266.29,
+          "elapsed_ms": 247.83,
+          "cpu_ms": 190.37,
+          "capture_bytes": 262,
+          "client_peak_rss_kib": 20236,
+          "child_peak_rss_kib": 20236,
+          "provider_version": "2.93"
+        },
+        {
+          "api_ms": 269.14,
+          "elapsed_ms": 252.36,
+          "cpu_ms": 191.23,
+          "capture_bytes": 262,
+          "client_peak_rss_kib": 20460,
+          "child_peak_rss_kib": 20460,
+          "provider_version": "2.93"
+        },
+        {
+          "api_ms": 266.79,
+          "elapsed_ms": 248.73,
+          "cpu_ms": 174.68,
+          "capture_bytes": 262,
+          "client_peak_rss_kib": 20464,
+          "child_peak_rss_kib": 20464,
+          "provider_version": "2.93"
+        }
+      ],
+      "alias": [
+        {
+          "api_ms": 271.26,
+          "elapsed_ms": 249.36,
+          "cpu_ms": 174.6,
+          "capture_bytes": 294,
+          "client_peak_rss_kib": 20344,
+          "child_peak_rss_kib": 20344,
+          "provider_version": "2.93"
+        },
+        {
+          "api_ms": 236.31,
+          "elapsed_ms": 218.32,
+          "cpu_ms": 176.55,
+          "capture_bytes": 294,
+          "client_peak_rss_kib": 20224,
+          "child_peak_rss_kib": 20224,
+          "provider_version": "2.93"
+        },
+        {
+          "api_ms": 251.29,
+          "elapsed_ms": 234.09,
+          "cpu_ms": 174.56,
+          "capture_bytes": 294,
+          "client_peak_rss_kib": 20400,
+          "child_peak_rss_kib": 20400,
+          "provider_version": "2.93"
+        },
+        {
+          "api_ms": 248.28,
+          "elapsed_ms": 233.49,
+          "cpu_ms": 173.2,
+          "capture_bytes": 294,
+          "client_peak_rss_kib": 20364,
+          "child_peak_rss_kib": 20364,
+          "provider_version": "2.93"
+        },
+        {
+          "api_ms": 262.16,
+          "elapsed_ms": 246.47,
+          "cpu_ms": 181.15,
+          "capture_bytes": 294,
+          "client_peak_rss_kib": 20280,
+          "child_peak_rss_kib": 20280,
+          "provider_version": "2.93"
+        }
+      ],
+      "missing": [
+        {
+          "api_ms": 260.66,
+          "elapsed_ms": 234.29,
+          "cpu_ms": 170.93,
+          "capture_bytes": 244,
+          "client_peak_rss_kib": 20496,
+          "child_peak_rss_kib": 20496,
+          "provider_version": "2.93"
+        },
+        {
+          "api_ms": 252.53,
+          "elapsed_ms": 232.98,
+          "cpu_ms": 175.36,
+          "capture_bytes": 244,
+          "client_peak_rss_kib": 20400,
+          "child_peak_rss_kib": 20400,
+          "provider_version": "2.93"
+        },
+        {
+          "api_ms": 257,
+          "elapsed_ms": 238.3,
+          "cpu_ms": 173.82,
+          "capture_bytes": 244,
+          "client_peak_rss_kib": 20360,
+          "child_peak_rss_kib": 20388,
+          "provider_version": "2.93"
+        },
+        {
+          "api_ms": 253.25,
+          "elapsed_ms": 237.04,
+          "cpu_ms": 172.96,
+          "capture_bytes": 244,
+          "client_peak_rss_kib": 20492,
+          "child_peak_rss_kib": 20516,
+          "provider_version": "2.93"
+        },
+        {
+          "api_ms": 242.22,
+          "elapsed_ms": 223.26,
+          "cpu_ms": 170.61,
+          "capture_bytes": 244,
+          "client_peak_rss_kib": 20292,
+          "child_peak_rss_kib": 20292,
+          "provider_version": "2.93"
+        }
+      ]
+    },
+    "larger_fixtures": {
+      "100": {
+        "links": 100,
+        "client": "Annex-50",
+        "api_ms": {
+          "permitted": [
+            283.58,
+            263.71,
+            256.99,
+            260.54,
+            270.78
+          ],
+          "denied": [
+            24.99,
+            20.42,
+            11.98,
+            12.77,
+            19.02
+          ]
+        }
+      },
+      "200": {
+        "links": 200,
+        "client": "Annex-141",
+        "api_ms": {
+          "permitted": [
+            272.88,
+            270.85,
+            287.94,
+            288.17,
+            258.53
+          ],
+          "denied": [
+            24.01,
+            28.01,
+            26.25,
+            25.89,
+            22.52
+          ]
+        }
+      }
+    }
+  }
+}

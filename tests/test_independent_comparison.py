@@ -6,7 +6,8 @@ import unittest
 from netsim import enterprise_reference as reference
 from netsim.batfish_snapshot import snapshot_files
 from netsim.model import LabError
-from tools.compare_batfish import ENTERPRISE_FLOWS, FLOW_LIMIT, _comparison, _native, _next_hop_evidence, plans
+from tools.compare_batfish import (ENTERPRISE_FLOWS, FLOW_LIMIT, _comparison, _native, _next_hop_evidence,
+                                   _selected_next_hop, plans)
 from tools.compare_namespace_policy import modeled_checks
 
 
@@ -28,9 +29,9 @@ class IndependentComparisonTests(unittest.TestCase):
         self.assertEqual(native["outcome"], expected)
         return candidate, expected, native
 
-    def test_all_eight_snapshots_and_21_native_checks(self):
-        self.assertEqual(len(self.variants), 8)
-        self.assertEqual(sum(len(checks) for _, checks in self.variants.values()), 21)
+    def test_all_ten_snapshots_and_25_native_checks(self):
+        self.assertEqual(len(self.variants), 10)
+        self.assertEqual(sum(len(checks) for _, checks in self.variants.values()), 25)
         for name, (candidate, checks) in self.variants.items():
             for flow, expected in checks:
                 with self.subTest(snapshot=name, flow=flow):
@@ -38,6 +39,16 @@ class IndependentComparisonTests(unittest.TestCase):
             files = snapshot_files(candidate)
             self.assertEqual(sum(p.startswith(("configs/", "hosts/")) for p in files), 47)
             self.assertEqual(len(json.loads(files["batfish/layer1_topology.json"])["edges"]), 48)
+
+    def test_native_return_selection_matches_the_observed_configuration_change(self):
+        _, _, direct = self.case("partner-direct-return")
+        _, _, relay = self.case("partner-relay-return")
+        self.assertEqual(direct["paths"]["forward"], relay["paths"]["forward"])
+        self.assertNotIn("maint-relay", direct["paths"]["reply"])
+        self.assertIn("maint-relay", relay["paths"]["reply"])
+        prefix = reference.subnet(20)
+        self.assertEqual(_selected_next_hop(direct, "reply", reference.FIREWALL, prefix), "10.77.254.1")
+        self.assertEqual(_selected_next_hop(relay, "reply", reference.FIREWALL, prefix), "10.77.254.19")
 
     def test_export_deterministic_read_only_and_excludes_application_credentials(self):
         before = deepcopy(self.lab.to_dict())

@@ -4,7 +4,7 @@
   "devices": 47,
   "links": 48,
   "java_heap_mib": 768,
-  "startup_ms": 901.63,
+  "startup_ms": 910.29,
   "snapshots": [
     {
       "name": "baseline",
@@ -527,7 +527,7 @@
           ]
         }
       ],
-      "elapsed_ms": 6363.34
+      "elapsed_ms": 5026.04
     },
     {
       "name": "management-acl",
@@ -656,7 +656,7 @@
           ]
         }
       ],
-      "elapsed_ms": 1125.61
+      "elapsed_ms": 1227.31
     },
     {
       "name": "finance-port-down",
@@ -802,7 +802,7 @@
           ]
         }
       ],
-      "elapsed_ms": 1289.26
+      "elapsed_ms": 1219.09
     },
     {
       "name": "stale-partner-next-hop",
@@ -943,7 +943,7 @@
           ]
         }
       ],
-      "elapsed_ms": 1364.56
+      "elapsed_ms": 1469.04
     },
     {
       "name": "alternate-partner-uplink",
@@ -1107,7 +1107,7 @@
           ]
         }
       ],
-      "elapsed_ms": 1121.14
+      "elapsed_ms": 1227.73
     },
     {
       "name": "partner-reply-acl",
@@ -1303,7 +1303,7 @@
           ]
         }
       ],
-      "elapsed_ms": 1131.44
+      "elapsed_ms": 1379.84
     },
     {
       "name": "partner-reply-stale-route",
@@ -1493,7 +1493,7 @@
           ]
         }
       ],
-      "elapsed_ms": 1277.28
+      "elapsed_ms": 1385.08
     },
     {
       "name": "partner-reply-alternate",
@@ -1657,13 +1657,13 @@
           ]
         }
       ],
-      "elapsed_ms": 1275.34
+      "elapsed_ms": 1198.14
     }
   ],
   "checks": 21,
   "agreed": 19,
   "inconclusive": 2,
   "disagreed": 0,
-  "analyzer_peak_rss_mib": 992.09,
-  "elapsed_ms": 16528.91
+  "analyzer_peak_rss_mib": 980.67,
+  "elapsed_ms": 15845.45
 }

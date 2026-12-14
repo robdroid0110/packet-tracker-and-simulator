@@ -50,3 +50,7 @@ Run `PLAYWRIGHT_MODULE=/path/to/playwright-core node tools/check_simulation_pane
 ## Building
 
 Build on the target operating system with Python and PyInstaller installed. Linux builds additionally require PyQt6 and PyQt6-WebEngine. Run `python tools/build_desktop.py --dist dist/linux` on Linux or `python tools/build_desktop.py --dist dist/windows` on Windows. Build output is ignored by Git; no saved labs or proprietary third-party assets are included. Windows and Linux have different executable formats, so each must be built for its target platform.
+
+### Optional local canvas artwork
+
+The application ships with original artwork and requires no vendor installation. To use PNG files that you have permission to use, set `PACKETTRACKER_CANVAS_ART` to an external directory of appropriately named PNGs before launching. Keys correspond to the catalog icon identifiers, for example `router.png`, `switch.png`, `pc.png` and `server.png`. High-DPI device images display at half their pixel dimensions. Unmapped devices use the built-in artwork. The server restricts the optional images to the loopback origin and does not package or export them with projects. Keep external graphics outside the checkout and distribution.

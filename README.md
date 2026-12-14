@@ -6,7 +6,7 @@ Build and configure virtual networks, practise CCNA skills, investigate enterpri
 
 [Project website](https://robdroid0110.github.io/packet-tracker-and-simulator/) · [Quick start](#installation-on-linux-and-windows) · [Networking labs](#ccna-networking-practice-labs) · [SOC and CTF training](#soc-training-and-defensive-ctf-labs) · [AI agents](#ai-powered-network-topology-automation) · [File compatibility](#opening-pkt-and-pka-files) · [Comparison with GNS3](#packet-tracker-vs-gns3)
 
-![Actual Linux desktop showing a 97-device simulated network](assets/screenshots/network-topology.png)
+![Current application interface showing a 97-device simulated network](assets/screenshots/network-topology.png)
 
 ## Cisco Packet Tracer alternative
 
@@ -24,7 +24,9 @@ Protocol implementations are intentionally simplified; supported behavior varies
 
 ### Desktop workspace
 
-The desktop opens a new blank workspace on each normal launch, preserving previous projects in independent recovery sessions. The neutral black, white and grey interface surrounds a classic-style logical canvas with original filled network symbols, simple cable-type colours and live green-triangle/red-circle port indicators. The artwork is independently drawn, not a bundled proprietary icon pack. Learning activities open in a movable, resizable, non-modal window with section navigation and supported-field results; the main topology stays interactive. Linux Qt and packaged activity workflows have been tested. Physical multi-monitor placement and native Windows verification remain pending.
+The desktop opens a new blank workspace on each normal launch, preserving previous projects in independent recovery sessions. The neutral black, white and grey interface surrounds a classic-style logical canvas with original filled network symbols, simple cable-type colours and live upward-green/downward-red triangle and amber-circle port indicators. The default artwork is independently drawn. An optional local-only PNG artwork profile can display user-provided graphics; proprietary graphics are not distributed with the project. The screenshots and demonstration show the public default interface. Learning activities open in a movable, resizable, non-modal window with section navigation and supported-field results; the main topology stays interactive. Linux Qt source and earlier packaged activity workflows have been tested. Physical multi-monitor placement and native Windows verification remain pending.
+
+![Independent learning activity window with a synthetic practice lab](assets/screenshots/activity-window.png)
 
 ## Network simulation without login
 
@@ -36,11 +38,11 @@ An AI provider, optional Tailscale connection or external telemetry receiver may
 
 A compatible external AI agent can discover the simulator's capabilities, inspect the topology, issue supported configuration commands and verify modeled connectivity. The AI model is not bundled and requires a separately configured client.
 
-![Actual agent-authored plan creating a 97-device star topology in the desktop application](assets/demos/agent-star-build.gif)
+![Actual API-driven build of a 97-device star topology in the current interface](assets/demos/agent-star-build.gif)
 
-[Watch the real desktop recording](assets/demos/agent-star-build.mp4) · [Reproduce the 369-command demo](tools/demo_agent_star.py)
+[Watch the application recording](assets/demos/agent-star-build.mp4) · [Reproduce the 369-command demo](tools/demo_agent_star.py) · [Capture the public interface](tools/capture_public_media.cjs)
 
-From a source checkout, open **Connect AI** to generate local MCP setup for a compatible client such as Codex CLI or Claude Code. The stdio adapter defaults to read-only; write access is explicit. Optional local tools cover investigations and the isolated Linux HTTP fixture. Full natural-language intent compilation and transactional whole-network validation remain development goals. The Tailscale/OAuth remote connection is experimental; live ChatGPT pairing is not verified and credentials do not persist across restart.
+From a source checkout, open **Connect AI** to generate local MCP setup for a compatible client such as Codex CLI or Claude Code. The stdio adapter defaults to read-only; write access is explicit. Optional local tools cover investigations and the isolated Linux HTTP/DNS fixtures. Full natural-language intent compilation and transactional whole-network validation remain development goals. The Tailscale/OAuth remote connection is experimental; live ChatGPT pairing is not verified and credentials do not persist across restart.
 
 - [Agent manual](AGENT_MANUAL.md)
 - [MCP setup and limitations](AI_AGENT_ROADMAP.md)
@@ -52,24 +54,26 @@ Packet Tracker includes a lightweight cyber range for security operations, netwo
 
 | Capability | Current scope |
 | --- | --- |
-| Enterprise investigations | Policy, authentication/session, routing and interface availability cases in 46–47-device networks |
+| Enterprise investigations | Policy, authentication/session, routing, interface availability and DNS cases in 46–47-device networks |
 | SOC and networking roles | Scoped workstation invitations, packet and service evidence, permitted repair previews and undo |
 | Assessment | Evidence citations, repeated recovery and denied-policy checks, scores, timed hints and reports |
 | Challenge authoring | Versioned packages, editable workloads, scheduled changes, role scopes and reference rehearsals |
 | Progress | Opt-in saved investigations, local report archive and resume after backend restart |
+| DNS evidence | Model-gated real DNS query, PCAP and input/capture digests retained with cited investigation reports when the optional Linux worker is enabled |
+| Change analysis | Compare current and proposed scoped configurations and selected forwarding paths; optional independent Batfish evidence preserves inconclusive verdicts |
 | Telemetry | Bounded observation export and optional local OpenTelemetry forwarding |
 
 Open **SOC investigation** to start a reference case, or **Creator tools** to validate a custom challenge. See the [investigation guide](INVESTIGATION.md), [cyber range reference](CYBER_RANGE.md), and [integration evidence](research/ENTERPRISE_INTEGRATIONS.md).
 
 This is a defensive training environment, not a general-purpose exploitation platform or a universal CTF engine. The modeled events and logs are not live production SOC telemetry.
 
-## Lightweight device runtime and real Linux HTTP checks
+## Lightweight device runtime and real Linux HTTP and DNS checks
 
-Modeled device processes, listeners, authenticated SSH/Telnet sessions and endpoint activity can be inspected in the Runtime tab. The optional Linux HTTP provider checks the simulator's TCP forward and return paths and listener before executing one real HTTP health request over a temporary private veth pair. It returns genuine Ethernet capture for analysis in Wireshark/TShark.
+Modeled device processes, listeners, authenticated SSH/Telnet sessions and endpoint activity can be inspected in the Runtime tab. The optional Linux HTTP provider checks the simulator's TCP forward and return paths and listener before executing one real HTTP health request over a temporary private veth pair. The DNS provider similarly gates a non-recursive IPv4 UDP A query against the recorded local records and both model paths, using dnsmasq and dig. Both providers return genuine Ethernet capture for analysis in Wireshark/TShark; a modeled denial does not start a real worker.
 
-The shared execution lifecycle exposes local job status and exact-ID cancellation through the Runtime panel, API and opt-in writable MCP. Independent static Batfish comparison parsed eight 47-device snapshots: 19 of 21 selected TCP flows agreed, two stale-next-hop checks were inconclusive, and none disagreed. An isolated Linux kernel experiment independently reproduced forward and return failures and recovery. See [integration evidence](research/ENTERPRISE_INTEGRATIONS.md).
+The shared execution lifecycle exposes local job status and exact-ID cancellation through the Runtime panel, API and opt-in writable MCP. Independent static Batfish comparison parsed ten 47-device snapshots: 23 of 25 selected TCP checks agreed and two were inconclusive. The scoped change-analysis workflow retains captured inputs and comparison evidence. An isolated Linux kernel experiment independently reproduced forward and return failures and recovery. See [integration evidence](research/ENTERPRISE_INTEGRATIONS.md).
 
-The isolated HTTP fixture is not a general container or VM runtime, nor does it transmit real Ethernet frames through the simulated routers. Linux namespace prerequisites and explicit opt-in apply. [Isolated runtime guide](ISOLATED_RUNTIME.md).
+The isolated HTTP/DNS fixtures are not a general container or VM runtime, nor do they transmit real Ethernet frames through the simulated routers. Linux namespace prerequisites and explicit opt-in apply. [Isolated runtime guide](ISOLATED_RUNTIME.md).
 
 ## Opening .pkt and .pka files
 
@@ -85,10 +89,12 @@ These tools serve overlapping but different needs. Packet Tracker prioritises a 
 
 | Area | Packet Tracker | GNS3 |
 | --- | --- | --- |
-| Main approach | Native modeled network; optional bounded Linux HTTP fixture | Network emulation and simulation |
+| Main approach | Native modeled network; optional bounded Linux HTTP/DNS fixtures | Network emulation and simulation |
 | Typical starting point | Built-in modeled devices and sample labs | Virtual appliances and supported images |
 | Device OS fidelity | Simplified simulated behavior | Depends on the appliance and image |
 | AI and SOC | Local MCP adapter and built-in scored defensive investigations | Separate integrations and lab design as needed |
+
+![Simulation event list and playback controls](assets/screenshots/simulation-events.png)
 
 ## CCNA networking practice labs
 
@@ -122,7 +128,7 @@ Source availability does not imply that a current verified binary exists for eve
 
 ## Verification, performance and development
 
-The latest December 2026 development checkpoint passed 566 tests (564 passed, 2 skipped), including the optional Linux runtime and a supplied CCNA activity. Earlier development verification covered native Linux Qt and Chromium investigation verification, and local MCP stdio tests. A connected 1,000-device topology was reopened in a measured benchmark with a fixed 24-operation workload, not 1,000 simultaneously active endpoints. See [enterprise performance methods and results](research/ENTERPRISE_PERFORMANCE.md) and [integration scope](research/ENTERPRISE_INTEGRATIONS.md).
+The December 14 publication checkout passed 586 tests (584 passed, two skipped), including optional Linux runtime and a supplied CCNA activity that remained byte-identical. The command reference audit validated 65 profiles. Chromium topology/simulation acceptance and native Qt activity tests also passed. Earlier development verification includes Chromium investigation acceptance and local MCP checks. A December 11 paired benchmark of a connected 1,000-device fixture with 867 active annex clients completed the same 1,734 modeled DNS/HTTP operations over two simulated minutes; median wall time for a 60-second simulated window fell from 61.64 to 12.90 seconds. The median native Qt packet step fell from 1,859 to 353 ms on the reference machine. These are bounded, host-specific measurements, not guarantees for arbitrary networks or real appliance emulation. See [enterprise performance methods and results](research/ENTERPRISE_PERFORMANCE.md) and [integration scope](research/ENTERPRISE_INTEGRATIONS.md).
 
 Run the standard regression suite from the repository root:
 
@@ -133,9 +139,9 @@ python3 tools/audit_command_reference.py
 
 Optional tests require their documented prerequisites and fixtures. Check [CI runs](https://github.com/robdroid0110/packet-tracker-and-simulator/actions) for the public branch's actual verification.
 
-## Documentation and contributing
+## Feature status and contributing
 
-[Architecture](ARCHITECTURE.md) · [Feature coverage](HELP_COVERAGE.md) · [Agent API](AGENT_MANUAL.md) · [SOC investigations](INVESTIGATION.md) · [Enterprise roadmap](research/ENTERPRISE_SOC_ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+[Current feature matrix](FEATURES.md) · [Architecture](ARCHITECTURE.md) · [Feature coverage](HELP_COVERAGE.md) · [Agent API](AGENT_MANUAL.md) · [SOC investigations](INVESTIGATION.md) · [Enterprise roadmap](research/ENTERPRISE_SOC_ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Every completed feature should share the authoritative simulator, UI, agent control plane and relevant tests. Planned capabilities include richer intent-based network validation, additional isolated runtime providers, more simultaneous workload benchmarks, broader file interoperability and native Windows verification.
 

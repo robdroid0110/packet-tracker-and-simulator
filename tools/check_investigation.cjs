@@ -4,13 +4,15 @@ const fs = require('node:fs/promises');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { execFileSync, spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { setTimeout: delay } = require('node:timers/promises');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const root = path.resolve(__dirname, '..');
 const nativePython = process.env.PT_QT_PYTHON;
+const verifyBatfish = process.env.PT_CHECK_BATFISH === '1';
+const verifyDns = process.env.PT_CHECK_DNS === '1';
 
 async function waitFor(check, description, child) {
   for (let i = 0; i < 200; i++) {
@@ -60,6 +62,147 @@ async function downloadText(page, button, filename) {
     delete window.testDownload;
     return value;
   });
+}
+
+async function checkDnsInvestigation(page, url, labPath, restart) {
+  const endpoint = '/api/cyber-range/investigation';
+  const seed = await fetch(url + '/api/command', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ command: 'add pc Existing' }) });
+  assert((await seed.json()).ok);
+  const original = await fs.readFile(labPath);
+  if (!nativePython) await page.goto(url);
+  page.setDefaultTimeout(12_000);
+  const open = page.getByRole('button', { name: 'SOC investigation', exact: true });
+  const dialog = page.getByRole('dialog', { name: /^Enterprise (SOC|DNS) investigation$/ });
+  const button = name => dialog.getByRole('button', { name, exact: typeof name === 'string' });
+  const action = name => page.waitForResponse(response => response.url().endsWith(endpoint + '/action')
+    && response.request().postDataJSON()?.action === name && response.ok()).then(response => response.json());
+  const heading = dialog.getByRole('heading', { name: 'Enterprise DNS investigation', exact: true });
+  await open.click();
+  const started = action('start');
+  await button('Start DNS investigation').click();
+  const run = await started;
+  await heading.waitFor();
+  await button(/^Acknowledge A\d+$/).click();
+  await dialog.getByText('Acknowledged', { exact: true }).waitFor();
+  await button('Traffic').click();
+  const rows = dialog.getByRole('table', { name: 'Recent operations' }).getByRole('row');
+  const portal = rows.filter({ hasText: 'SOC portal lookup' });
+  const id = async row => Number(await row.getByRole('cell').first().innerText());
+  const failure = await id(portal.filter({ hasText: 'acl_out_denied' }).last());
+  const baseline = await id(portal.filter({ hasText: '10.77.70.16' }).first());
+  const control = await id(rows.filter({ hasText: 'IT portal lookup control' }).first());
+  await button(`Packets for #${failure}`).click();
+  await button('Download modeled capture').waitFor();
+  assert.equal(await button('Verify isolated DNS').count(), 0);
+
+  await button('Networking workstation').click();
+  await button('Network policy').click();
+  const policy = dialog.locator('details').filter({ hasText: 'CORE · SHARED-SERVICES · g0/0.70 out' });
+  await policy.locator('summary').click();
+  await policy.getByRole('button', { name: 'Edit rule 5', exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'Action', exact: true }).selectOption('permit');
+  await button('Preview policy change').click();
+  await dialog.getByRole('table', { name: 'Predicted policy impact' }).getByText('acl_out_denied', { exact: true }).first().waitFor();
+  await button('Apply policy change').click();
+  await dialog.getByText('Edit CORE / SHARED-SERVICES / 5').waitFor({ state: 'hidden' });
+  await button('Incident report').click();
+  const verifyReply = action('verify');
+  await button('Verify recovery and policy').click();
+  const verification = (await verifyReply).verification;
+  assert(verification.passed);
+  await dialog.getByText('Recovery and policy checks passed.').waitFor();
+  const recovered = verification.samples.at(-1).checks.find(row => row.observation.job === 'dns-soc').observation.id;
+  await button('Save progress locally').click();
+  await dialog.getByText('Progress saved locally. Download the resume file to return after a restart.').waitFor();
+  const invitationFile = 'investigation-invitations.json';
+  const resume = await downloadText(page, button('Download resume file'), invitationFile);
+  await button('Leave saved investigation').click();
+  let currentUrl = await restart();
+  await page.goto(currentUrl);
+  await open.click();
+  await dialog.getByText('Resume saved investigation', { exact: true }).click();
+  await dialog.getByLabel('Investigation invitation file').setInputFiles({
+    name: invitationFile, mimeType: 'application/json', buffer: Buffer.from(resume),
+  });
+  await button('Resume investigation').click();
+  await heading.waitFor();
+  await button('Networking workstation').click();
+  await button('Traffic').click();
+  await button(`Packets for #${failure}`).click();
+  await button('Verify isolated DNS').waitFor();
+  let recording;
+  try {
+    if (process.env.PT_DNS_RECORD_PATH) {
+      assert(nativePython && process.env.DISPLAY, 'record DNS proof from Qt in an isolated X11 display');
+      recording = spawn('ffmpeg', ['-nostdin', '-loglevel', 'error', '-n', '-f', 'x11grab', '-draw_mouse', '0',
+        '-framerate', '20', '-video_size', '1440x900', '-i', process.env.DISPLAY,
+        '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p',
+        '-movflags', '+faststart', process.env.PT_DNS_RECORD_PATH], { stdio: ['ignore', 'ignore', 'inherit'] });
+      await delay(550);
+    }
+    await button('Verify isolated DNS').click();
+    await dialog.getByText(/Captured policy decision.*acl_out_denied.*Worker idle/).waitFor();
+    if (recording) await delay(1200);
+    await button(`Packets for #${recovered}`).click();
+    await button('Verify isolated DNS').click();
+    await dialog.getByText(/dnsmasq .*DNS NOERROR/).waitFor();
+    await dialog.getByRole('table', { name: 'Isolated DNS answers' }).getByText('10.77.70.16', { exact: true }).waitFor();
+    if (recording) await delay(1350);
+
+    let downloaded;
+    if (!nativePython) {
+      const pending = page.waitForEvent('download');
+      await button('Download isolated DNS PCAP').click();
+      const download = await pending;
+      assert.equal(download.suggestedFilename(), `observation-${recovered}-dns.pcap`);
+      downloaded = await fs.readFile(await download.path());
+    }
+    await button('SOC workstation').click();
+    await button('Incident report').click();
+    await dialog.getByLabel('Affected device').fill('CORE');
+    await dialog.getByLabel('Affected interface').fill('g0/0.70');
+    await dialog.getByLabel('Healthy baseline').fill(String(baseline));
+    await dialog.getByLabel('Failed operation').fill(String(failure));
+    await dialog.getByLabel('Independent healthy control').fill(String(control));
+    await dialog.getByLabel('Investigation summary').fill('A scoped policy repair restored the SOC portal lookup. The IT and management controls were verified.');
+    await dialog.getByLabel(`Observation #${failure} · acl_out_denied`, { exact: true }).check();
+    await dialog.getByLabel(`Observation #${recovered} · NOERROR`, { exact: true }).check();
+    const submitted = action('submit');
+    await button('Submit incident report').click();
+    const report = (await submitted).assessment;
+    await dialog.getByRole('heading', { name: 'Assessment · 100/100' }).waitFor();
+    assert.deepEqual(report.dns_evidence.map(row => row.binding.observation), [failure, recovered]);
+    assert.equal(report.dns_evidence[0].wire, null);
+    const wire = Buffer.from(report.dns_evidence[1].wire.pcap, 'base64');
+    if (downloaded) assert(downloaded.equals(wire));
+    const pcap = path.join(path.dirname(labPath), 'cited-dns.pcap');
+    await fs.writeFile(pcap, wire);
+    const trace = execFileSync('tshark', ['-n', '-r', pcap, '-Y', 'dns', '-T', 'fields',
+      '-e', 'dns.qry.name', '-e', 'dns.cname', '-e', 'dns.a'], { encoding: 'utf8' });
+    assert.match(trace, /portal\.enterprise\.test\tintranet\.enterprise\.test\t10\.77\.70\.16/);
+    if (process.env.PT_DNS_CAPTURE_PATH) await fs.copyFile(pcap, process.env.PT_DNS_CAPTURE_PATH, fs.constants.COPYFILE_EXCL);
+    if (recording) await delay(1100);
+
+    currentUrl = await restart();
+    await page.goto(currentUrl);
+    await open.click();
+    await dialog.getByText('Open retained report', { exact: true }).click();
+    await dialog.getByLabel('Report run ID').fill(run.run_id);
+    await dialog.getByLabel('Report invitation token').fill(run.tokens.soc);
+    await button('Read report').click();
+    const archive = dialog.getByRole('region', { name: 'Retained incident report' });
+    await archive.getByRole('heading', { name: 'Assessment · 100/100' }).waitFor();
+    await archive.getByRole('button', { name: 'Download isolated DNS PCAP', exact: true }).scrollIntoViewIfNeeded();
+    const retained = JSON.parse(await downloadText(page, button('Download retained report'), 'retained-incident-report.json'));
+    assert.deepEqual(retained.archive.report.dns_evidence, report.dns_evidence);
+    if (recording) await delay(1400);
+    assert((await fs.readFile(labPath)).equals(original), 'private DNS investigation changed the active autosave');
+    console.log(`${nativePython ? 'Native Qt' : 'Chromium'} cited the denied observation and a genuine DNS capture in a 100/100 report.`);
+    console.log('The same PCAP and gate digest were retained across the backend restart.');
+  } finally {
+    await stop(recording, 'SIGINT');
+  }
 }
 
 async function check(page, url, labPath) {
@@ -216,6 +359,8 @@ async function checkSessionInvestigation(page, labPath, restart) {
   const before = await collect(new URL(page.url()).origin);
   assert.equal(before[0].time, 66);
   assert(before[0].progress_saved && before[0].verification.passed);
+  const serviceChange = before[0].configuration_changes.at(-1);
+  assert.equal(serviceChange.impact.target.service, 'ssh');
   const sessionId = before[2].connections.find(session => session.source === 'SOC-01').id;
   await button('Leave saved investigation').click();
   await button('Start session investigation').waitFor();
@@ -249,6 +394,8 @@ async function checkSessionInvestigation(page, labPath, restart) {
   await dialog.getByLabel('Failed operation').fill(failureId);
   await dialog.getByLabel('Independent healthy control').fill(controlId);
   await dialog.getByLabel('Investigation summary').fill('Forwarding remained available while the SSH listener stopped and the session closed.');
+  await dialog.getByText('Configuration changes to cite', { exact: true }).click();
+  await dialog.getByLabel(`Cite ${serviceChange.id}`, { exact: true }).check();
   await button('Submit incident report').click();
   await dialog.getByRole('heading', { name: 'Assessment · 100/100' }).waitFor();
   await dialog.getByText(`Endpoint evidence OPS-JUMP #${eventId} · session closed`).waitFor();
@@ -257,6 +404,7 @@ async function checkSessionInvestigation(page, labPath, restart) {
     await button('Download incident report').click();
     const report = JSON.parse(await fs.readFile(await (await download).path(), 'utf8'));
     assert.equal(report.endpoint_evidence.event.reason, 'service_stopped');
+    assert.equal(report.configuration_changes[0].id, serviceChange.id);
     assert(await dialog.evaluate(node => node.getBoundingClientRect().right <= innerWidth && node.scrollWidth <= node.clientWidth + 1));
   }
   await button('Close investigation').click();
@@ -268,11 +416,14 @@ async function checkSessionInvestigation(page, labPath, restart) {
   const retained = dialog.getByRole('region', { name: 'Retained incident report' });
   await retained.getByRole('heading', { name: 'Assessment · 100/100' }).waitFor();
   await retained.getByRole('table', { name: 'Cited operations' }).getByText(`#${failureId}`, { exact: true }).waitFor();
+  await retained.getByText('Configuration change evidence', { exact: true }).click();
+  await retained.getByText(new RegExp(`^${serviceChange.id} · Applied · OPS-JUMP · ssh`)).click();
+  await retained.getByRole('table', { name: 'Later verification observations' }).getByText('SOC management session', { exact: true }).first().waitFor();
   assert((await fs.readFile(labPath)).equals(saved), 'session investigation changed the active autosave');
   return run;
 }
 
-async function checkRoutingInvestigation(page, url, labPath) {
+async function checkRoutingInvestigation(page, url, labPath, restart) {
   const saved = await fs.readFile(labPath);
   const dialog = page.getByRole('dialog', { name: /^(Enterprise SOC investigation|Partner portal recovery)$/ });
   const button = name => dialog.getByRole('button', { name, exact: typeof name === 'string' });
@@ -287,6 +438,9 @@ async function checkRoutingInvestigation(page, url, labPath) {
     body: JSON.stringify({ action: 'example', profile: 'routing' }),
   });
   const { challenge } = await response.json();
+  challenge.network.devices['MAINT-RELAY'].routes.push({
+    network: '10.77.20.0/24', next_hop: '10.77.254.17', interface: null, source: 'static', metric: 1,
+  });
   challenge.reference_repair[0].next_hop = '10.77.254.18';
   await dialog.getByLabel('Challenge package').setInputFiles({
     name: 'routing.challenge.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(challenge)),
@@ -296,13 +450,53 @@ async function checkRoutingInvestigation(page, url, labPath) {
   await draft.getByLabel('Difficulty').selectOption('intermediate');
   const objective = 'Restore the portal through an approved firewall route.';
   await draft.getByLabel('Objectives (one per line)').fill(objective);
+  const group = name => draft.locator('summary').filter({ hasText: new RegExp(`^${name}$`) }).locator('..');
+  const repairs = group('Reference repairs');
+  await repairs.locator('summary').first().click();
+  await repairs.getByRole('button', { name: 'Add reference repair', exact: true }).click();
+  await repairs.getByLabel('Change type').selectOption('static_route');
+  await repairs.getByLabel('Changed device').selectOption('EDGE-FW');
+  await repairs.getByLabel('Static route prefix').fill('10.77.20.0/24');
+  await repairs.getByLabel('IPv4 next hop').fill('10.77.254.19');
+  await repairs.locator('summary').first().click();
+
   await draft.getByText('Scoring weights', { exact: true }).click();
   await draft.getByLabel('finding points', { exact: true }).fill('25');
   await draft.getByText('Recovery assertions', { exact: true }).click();
-  await draft.getByLabel('Recovery assertions (JSON)').fill(JSON.stringify([...challenge.rubric.intents, {
-    id: 'approved-uplink', kind: 'interface', label: 'Alternate uplink has carrier',
-    device: 'EDGE-FW', interface: 'g0/3', admin_up: true, operational_up: true,
-  }], null, 2));
+  const forward = group('Partner request uses approved routers');
+  await forward.locator('summary').click();
+  assert.equal(await forward.getByLabel('Path direction').inputValue(), 'forward');
+  await forward.getByRole('button', { name: 'Remove waypoint' }).last().click();
+  await forward.getByRole('button', { name: 'Add excluded waypoint' }).click();
+  await forward.getByRole('group', { name: 'Excluded waypoints' }).getByLabel('Waypoint device').selectOption('MAINT-RELAY');
+  await forward.locator('summary').click();
+
+  const reply = group('Partner reply returns through the firewall');
+  await reply.locator('summary').click();
+  assert.equal(await reply.getByLabel('Transport probe').inputValue(), 'partner-path');
+  assert.equal(await reply.getByLabel('Path direction').inputValue(), 'reply');
+  const waypoints = reply.getByRole('group', { name: 'Ordered waypoints' });
+  await waypoints.getByRole('button', { name: 'Add required waypoint' }).click();
+  assert(await waypoints.getByLabel('Waypoint device').last().evaluate(field => field === document.activeElement));
+  await waypoints.getByLabel('Waypoint device').last().selectOption('MAINT-RELAY');
+
+  const listener = group('Partner HTTP listener is active');
+  await listener.locator('summary').click();
+  assert.equal(await listener.getByLabel('Modeled service').inputValue(), 'http');
+  assert.equal(await listener.getByLabel('Listening state').inputValue(), 'true');
+  await listener.locator('summary').click();
+
+  await button('Add assertion').click();
+  assert(await draft.getByLabel('Assertion ID').last().evaluate(field => field === document.activeElement));
+  await group('Routed path').getByLabel('Assertion ID').fill('approved-uplink');
+  await group('approved-uplink').getByLabel('Assertion type').selectOption('interface');
+  await group('approved-uplink').getByLabel('Assertion name').fill('Alternate uplink has carrier');
+  const uplink = group('Alternate uplink has carrier');
+  await uplink.getByLabel('Assertion device').selectOption('EDGE-FW');
+  await uplink.getByLabel('Assertion interface').selectOption('g0/3');
+  await uplink.getByLabel('Administrative state').selectOption('true');
+  await uplink.getByLabel('Line protocol').selectOption('true');
+  await uplink.locator('summary').click();
   await draft.getByText('Timed workstation hints', { exact: true }).click();
   await button('Add hint').click();
   await draft.getByLabel('Hint ID').fill('compare-paths');
@@ -311,11 +505,44 @@ async function checkRoutingInvestigation(page, url, labPath) {
   await draft.getByLabel('Hint text').fill(hint);
   await draft.getByLabel('Unlock after (seconds)').fill('15');
   await draft.getByLabel('Hint point cost').fill('5');
+  const rehearsal = dialog.getByRole('table', { name: 'Reference repair intent checks' });
+  const verdict = (name, result) => rehearsal.getByRole('row').filter({ hasText: name })
+    .getByText(result, { exact: true }).first().waitFor();
+  await button('Validate package').click();
+  await verdict('Partner reply returns through the firewall', 'Failed');
+  await verdict('Partner request uses approved routers', 'Passed');
+  await waypoints.getByRole('button', { name: 'Move earlier' }).last().click();
+  assert.deepEqual(await waypoints.getByLabel('Waypoint device').evaluateAll(fields => fields.map(field => field.value)),
+    ['EDGE-FW', 'MAINT-RELAY', 'CORE']);
+
+  await listener.locator('summary').click();
+  await listener.getByLabel('Listening state').selectOption('false');
+  await button('Validate package').click();
+  await verdict('Partner reply returns through the firewall', 'Passed');
+  await verdict('Partner HTTP listener is active', 'Failed');
+  await listener.getByLabel('Listening state').selectOption('true');
+  await listener.locator('summary').click();
+
+  const probes = group('Workload probes');
+  await probes.locator('summary').first().click();
+  const pathProbe = group('SOC partner portal path');
+  await pathProbe.locator('summary').click();
+  await pathProbe.getByLabel('Probe ID', { exact: true }).fill('renamed-probe');
+  await button('Validate package').click();
+  await dialog.getByRole('status').getByText('Complete the highlighted challenge field.').waitFor();
+  const transport = reply.getByLabel('Transport probe');
+  assert.equal(await transport.locator('option:checked').textContent(), 'partner-path · unavailable');
+  assert.equal(await transport.evaluate(field => field.validity.customError), true);
+  await pathProbe.getByLabel('Probe ID', { exact: true }).fill('partner-path');
+  await probes.locator('summary').first().click();
+
   await button('Validate package').click();
   await dialog.getByText('Reference submission passed · 110/110', { exact: true }).waitFor();
-  const rehearsal = dialog.getByRole('table', { name: 'Reference repair intent checks' });
   await rehearsal.getByRole('row').filter({ hasText: 'Alternate uplink has carrier' })
     .getByText('Passed', { exact: true }).first().waitFor();
+  if (!nativePython) {
+    assert(await draft.evaluate(node => node.scrollWidth <= node.clientWidth + 1), 'challenge editor overflows at 620 px');
+  }
   await draft.getByLabel('Difficulty').selectOption('advanced');
   await rehearsal.waitFor({ state: 'hidden' });
   const filename = 'enterprise-investigation.challenge.json';
@@ -323,11 +550,27 @@ async function checkRoutingInvestigation(page, url, labPath) {
   assert.equal(exported.hints[0].after, 15);
   assert.equal(exported.difficulty, 'advanced');
   assert.equal(exported.rubric.weights.finding, 25);
-  assert.equal(exported.rubric.intents.at(-1).kind, 'interface');
+  assert.equal(exported.version, 1);
+  assert.deepEqual(exported.rubric.intents, [
+    challenge.rubric.intents[0],
+    { ...challenge.rubric.intents[1], through: ['EDGE-FW', 'MAINT-RELAY', 'CORE'] },
+    challenge.rubric.intents[2],
+    { id: 'approved-uplink', kind: 'interface', label: 'Alternate uplink has carrier',
+      device: 'EDGE-FW', interface: 'g0/3', admin_up: true, operational_up: true },
+  ]);
   await dialog.getByLabel('Challenge package').setInputFiles({
     name: filename, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(exported)),
   });
+  await button('Edit selected package').click();
+  await draft.getByText('Recovery assertions', { exact: true }).click();
+  await reply.locator('summary').click();
+  assert.equal(await reply.getByLabel('Path direction').inputValue(), 'reply');
+  assert.deepEqual(await waypoints.getByLabel('Waypoint device').evaluateAll(fields => fields.map(field => field.value)),
+    ['EDGE-FW', 'MAINT-RELAY', 'CORE']);
+  const opened = verifyBatfish ? page.waitForResponse(response => response.url().endsWith('/investigation/action') &&
+    response.request().postDataJSON()?.action === 'start' && response.status() === 201) : null;
   await button('Start from package').click();
+  const run = opened ? await (await opened).json() : null;
   await dialog.getByRole('heading', { name: 'Partner portal recovery' }).waitFor();
   await button(/^Acknowledge A\d+$/).click();
   await dialog.getByText('Acknowledged', { exact: true }).waitFor();
@@ -354,13 +597,14 @@ async function checkRoutingInvestigation(page, url, labPath) {
   assert.equal(await dialog.getByText(hint, { exact: true }).count(), 0);
   await button('Static routes').click();
   const managed = dialog.getByRole('table', { name: 'Managed static routes' });
-  const editor = async nextHop => {
-    await button('Edit CORE route 198.51.100.0/24').click();
+  const editor = async (nextHop, route = 'CORE route 198.51.100.0/24') => {
+    await button(`Edit ${route}`).click();
     await dialog.getByLabel('Next hop IPv4 address').fill(nextHop);
   };
+  const predicted = dialog.getByRole('table', { name: 'Predicted intent checks' });
   await editor('10.77.254.19');
   await button('Preview route change').click();
-  await dialog.getByRole('table', { name: 'Predicted intent checks' }).getByText(/Failed · SOC-01 → CORE → MAINT-RELAY/).waitFor();
+  await predicted.getByText(/Failed · SOC-01 → CORE → MAINT-RELAY/).waitFor();
   await managed.getByText('10.77.254.20', { exact: true }).waitFor();
   await button('Apply route change').click();
   await managed.getByText('10.77.254.19', { exact: true }).waitFor();
@@ -373,9 +617,64 @@ async function checkRoutingInvestigation(page, url, labPath) {
   await managed.getByText('10.77.254.20', { exact: true }).waitFor();
   await editor('10.77.254.18');
   await button('Preview route change').click();
-  await dialog.getByRole('table', { name: 'Predicted intent checks' }).getByText(/Passed · SOC-01 → CORE → EDGE-FW/).waitFor();
+  await predicted.getByText('Passed · SOC-01 → CORE → EDGE-FW → PARTNER-PORTAL', { exact: true }).waitFor();
+  await predicted.getByText('Failed · PARTNER-PORTAL → EDGE-FW → CORE → SOC-01', { exact: true }).waitFor();
   await button('Apply route change').click();
   await managed.getByText('10.77.254.18', { exact: true }).waitFor();
+  await editor('10.77.254.19', 'EDGE-FW route 10.77.20.0/24');
+  await button('Preview route change').click();
+  await predicted.getByText('Passed · PARTNER-PORTAL → EDGE-FW → MAINT-RELAY → CORE → SOC-01', { exact: true }).waitFor();
+  await dialog.getByText('Configuration impact', { exact: true }).click();
+  const decisions = dialog.getByRole('table', { name: 'Changed IPv4 decisions' });
+  const compared = decisions.getByRole('row').filter({ hasText: 'SOC partner portal path' });
+  await compared.getByRole('cell', { name: 'Return', exact: true }).waitFor();
+  assert.equal(await compared.count(), 1, 'forward decisions changed on a return-only repair');
+  await compared.getByRole('cell').nth(3).getByText(/EDGE-FW · 10\.77\.20\.0\/24 via 10\.77\.254\.1 /).waitFor();
+  await compared.getByRole('cell').nth(4).getByText(/EDGE-FW · 10\.77\.20\.0\/24 via 10\.77\.254\.19 /).waitFor();
+  const unaffected = dialog.getByRole('table', { name: 'Modeled probe comparison' }).getByRole('row')
+    .filter({ hasText: 'Partner portal traffic' });
+  await unaffected.getByText('Unchanged', { exact: true }).waitFor();
+  const replyChange = page.waitForResponse(response => response.url().endsWith('/investigation/action') &&
+    response.request().postDataJSON()?.action === 'set_static_route' && response.ok());
+  await button('Apply route change').click();
+  await managed.getByText('10.77.254.19', { exact: true }).waitFor();
+  const receipt = (await (await replyChange).json()).configuration_changes.at(-1);
+  const changeId = receipt.id;
+  let independent;
+  if (verifyBatfish) {
+    assert.match(receipt.analysis_input.input_sha256, /^[0-9a-f]{64}$/);
+    await button('Save progress locally').click();
+    await dialog.getByText('Progress saved locally. Download the resume file to return after a restart.').waitFor();
+    const name = 'investigation-invitations.json';
+    const resume = await downloadText(page, button('Download resume file'), name);
+    await button('Leave saved investigation').click();
+    await page.goto(await restart());
+    await page.getByRole('button', { name: 'SOC investigation', exact: true }).click();
+    await dialog.getByText('Resume saved investigation', { exact: true }).click();
+    await dialog.getByLabel('Investigation invitation file').setInputFiles({
+      name, mimeType: 'application/json', buffer: Buffer.from(resume),
+    });
+    await button('Resume investigation').click();
+    await dialog.getByRole('heading', { name: 'Partner portal recovery' }).waitFor();
+    await button('Networking workstation').click();
+    await button('Incident report').click();
+    await dialog.getByText('Configuration change evidence', { exact: true }).click();
+    const record = dialog.locator(`[data-change-id="${changeId}"]`);
+    await record.locator('summary').first().click();
+    const analysisResponse = page.waitForResponse(response => response.url().endsWith('/investigation/action') &&
+      response.request().postDataJSON()?.action === 'analyze_configuration', { timeout: 85_000 });
+    await button(`Run Batfish for ${changeId}`).click();
+    const response = await (await analysisResponse).json();
+    assert(response.ok, response.error);
+    independent = response.configuration_changes.find(item => item.id === changeId).independent_analysis;
+    assert.deepEqual(independent.binding, receipt.analysis_input);
+    assert.equal(independent.agreed, 8);
+    assert.equal(independent.disagreed + independent.inconclusive, 0);
+    const nextHops = record.getByRole('table', { name: 'Independent next-hop checks' });
+    const replyRows = nextHops.getByRole('row').filter({ hasText: /Return.*EDGE-FW.*10\.77\.20\.0\/24/ });
+    await replyRows.filter({ hasText: 'Before' }).getByRole('cell', { name: '10.77.254.1', exact: true }).last().waitFor();
+    await replyRows.filter({ hasText: 'After' }).getByRole('cell', { name: '10.77.254.19', exact: true }).last().waitFor();
+  }
 
   await button('SOC workstation').click();
   await button('Incident report').click();
@@ -390,14 +689,37 @@ async function checkRoutingInvestigation(page, url, labPath) {
   await dialog.getByLabel('Failed operation').fill(failureId);
   await dialog.getByLabel('Independent healthy control').fill(controlId);
   await dialog.getByLabel('Investigation summary').fill('The alternate firewall uplink restored the partner path and passed the listener and policy checks.');
+  await dialog.getByText('Configuration changes to cite', { exact: true }).click();
+  await dialog.getByLabel(`Cite ${changeId}`, { exact: true }).check();
   await button('Submit incident report').click();
   await dialog.getByRole('heading', { name: 'Assessment · 105/110' }).waitFor();
   await dialog.getByText('Evidence score 110/110 · 5 points for hints', { exact: true }).waitFor();
+  await dialog.getByText('Configuration change evidence', { exact: true }).click();
+  await dialog.getByText(new RegExp(`^${changeId} · Applied · EDGE-FW · 10\.77\.20\.0/24`)).click();
+  const later = dialog.getByRole('table', { name: 'Later verification observations' }).getByRole('row')
+    .filter({ hasText: 'SOC partner portal path' });
+  await later.last().waitFor();
+  assert.equal(await later.count(), 2);
+  if (verifyBatfish) {
+    const external = dialog.getByRole('table', { name: 'Independent forwarding checks' });
+    assert.equal(await external.getByText('Agreed', { exact: true }).count(), 8);
+    const report = JSON.parse(await downloadText(page, button('Download incident report'), 'enterprise-incident-report.json'));
+    assert.equal(report.configuration_changes[0].id, changeId);
+    assert.deepEqual(report.configuration_changes[0].independent_analysis, independent);
+  }
   if (!nativePython) {
     assert(await dialog.evaluate(node => node.getBoundingClientRect().right <= innerWidth && node.scrollWidth <= node.clientWidth + 1));
   }
   await button('Close investigation').click();
   await button('Start routing investigation').waitFor();
+  if (verifyBatfish) {
+    const restarted = await restart();
+    const query = `/api/cyber-range/investigation/report?run_id=${run.run_id}`;
+    const result = await (await fetch(restarted + query, { headers: { Authorization: `Bearer ${run.tokens.soc}` } })).json();
+    assert.deepEqual(result.archive.report.configuration_changes[0].independent_analysis, independent);
+    await page.goto(restarted);
+    await page.getByRole('button', { name: 'SOC investigation', exact: true }).click();
+  }
   assert((await fs.readFile(labPath)).equals(saved), 'routing investigation changed the active autosave');
 }
 
@@ -410,6 +732,8 @@ async function checkInterfaceInvestigation(page, labPath) {
   await example.selectOption('interface');
   await button('Edit example package').click();
   const draft = dialog.getByRole('region', { name: 'Challenge editor' });
+  await page.waitForFunction(() =>
+    document.querySelector('#invEditor input[name="title"]')?.value === 'Enterprise interface investigation');
   await draft.getByText('Workload probes', { exact: true }).click();
   await button('Add probe').click();
   await draft.getByLabel('Probe type').selectOption('http');
@@ -505,7 +829,7 @@ async function checkInterfaceInvestigation(page, labPath) {
   const ready = path.join(folder, 'ready.json');
   const state = path.join(folder, 'lab.json');
   const launch = () => spawn('python3', ['desktop.py', '--server', '--port', '0', '--state', state, '--ready-file', ready],
-    { cwd: root, stdio: 'ignore' });
+    { cwd: root, stdio: 'ignore', env: { ...process.env, ...(verifyDns ? { PACKETTRACKER_LINUX_RUNTIME: '1' } : {}) } });
   let backend = launch();
   const location = async () => {
     const { port } = await waitFor(async () => {
@@ -530,7 +854,9 @@ async function checkInterfaceInvestigation(page, labPath) {
     if (nativePython) {
       const debug = `http://127.0.0.1:${await localPort()}`;
       desktop = spawn(nativePython, ['desktop.py', '--url', url], { cwd: root, stdio: 'ignore',
-        env: { ...process.env, QTWEBENGINE_REMOTE_DEBUGGING: debug.replace('http://', '') } });
+        env: { ...process.env, QTWEBENGINE_REMOTE_DEBUGGING: debug.replace('http://', ''),
+          XDG_CONFIG_HOME: path.join(folder, 'qt-config'), XDG_DATA_HOME: path.join(folder, 'qt-data'),
+          XDG_CACHE_HOME: path.join(folder, 'qt-cache') } });
       await waitFor(async () => {
         try { return (await fetch(debug + '/json/version')).ok; } catch { return false; }
       }, 'Qt WebEngine debug endpoint', desktop);
@@ -540,13 +866,18 @@ async function checkInterfaceInvestigation(page, labPath) {
       browser = await chromium.launch({ executablePath: '/usr/bin/chromium', headless: true, args: ['--no-sandbox'] });
       page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     }
-    await check(page, url, state);
-    await checkRoutingInvestigation(page, url, state);
-    await checkInterfaceInvestigation(page, state);
-    const run = await checkSessionInvestigation(page, state, async () => {
+    const restartLocation = async () => {
       url = await restart();
       return url;
-    });
+    };
+    if (verifyDns) {
+      await checkDnsInvestigation(page, url, state, restartLocation);
+      return;
+    }
+    await check(page, url, state);
+    await checkRoutingInvestigation(page, url, state, restartLocation);
+    await checkInterfaceInvestigation(page, state);
+    const run = await checkSessionInvestigation(page, state, restartLocation);
     const query = `/api/cyber-range/investigation/report?run_id=${run.run_id}`;
     const request = { headers: { Authorization: `Bearer ${run.tokens.soc}` } };
     const before = await (await fetch(url + query, request)).json();
@@ -554,7 +885,8 @@ async function checkInterfaceInvestigation(page, labPath) {
     const restarted = await restart();
     const after = await (await fetch(restarted + query, request)).json();
     assert.deepEqual(after, before, 'restarted simulator did not reopen the exact archive report');
-    console.log(`${nativePython ? 'Native Qt' : 'Chromium'} authored and completed the Finance interface case at 100/100. The policy and resumed session cases scored 100/100, and the routing case scored 105/110. The completed session report reopened after a second restart.`);
+    console.log(`${nativePython ? 'Native Qt' : 'Chromium'} compared the exact return route and cited its applied change in the 105/110 routing report. Policy, Finance interface and resumed session cases scored 100/100. The completed session report and its configuration citation reopened after a second restart.`);
+    if (verifyBatfish) console.log('The routing report retained the independent analyzer version, input hashes and all eight verdicts through restart.');
   } finally {
     if (browser) await browser.close();
     await stop(desktop);

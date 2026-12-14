@@ -68,7 +68,7 @@ class Simulator:
         self.linux_runtime = linux_runtime
         self.opener = build_opener(ProxyHandler({}), NoRedirect())
 
-    def _request(self, path, body=None, *, token=None):
+    def _request(self, path, body=None, *, token=None, timeout=20):
         data = None if body is None else json.dumps(body, allow_nan=False).encode()
         headers = {"Accept": "application/json", "Content-Type": "application/json"}
         if token is not None:
@@ -77,7 +77,7 @@ class Simulator:
             headers["Authorization"] = f"Bearer {token}"
         req = Request(self.base+path, data=data, headers=headers)
         try:
-            with self.opener.open(req, timeout=20) as res:
+            with self.opener.open(req, timeout=timeout) as res:
                 raw=res.read(MAX_RESPONSE+1)
         except HTTPError as exc:
             if path.startswith((INVESTIGATION_PATH, RUNTIME_PATH, LINUX_RUNTIME_PATH)) and exc.code in (400, 403, 409, 413, 503):
@@ -160,7 +160,11 @@ class Simulator:
 
     def investigation_action(self, body, token=None):
         self._investigation_access(write=True)
-        return self._request(INVESTIGATION_PATH + "/action", body, token=token)
+        action = body.get("action") if isinstance(body, dict) else None
+        if action == "verify_dns_observation" and not self.linux_runtime:
+            return {"ok": False, "status": 503, "error": "isolated DNS verification requires --linux-runtime"}
+        timeout = 85 if action == "analyze_configuration" else 20
+        return self._request(INVESTIGATION_PATH + "/action", body, token=token, timeout=timeout)
 
     def investigation_report(self, run_id, token):
         self._investigation_access()
@@ -184,16 +188,24 @@ class Simulator:
         return self._request(RUNTIME_PATH + "/action", {"action": "runtime_package", "device": device,
                                                        "package": package, "operation": operation})
 
-    def linux_runtime_info(self, device=None):
+    def linux_runtime_info(self, device=None, service="http"):
         if not self.linux_runtime:
             raise ValueError("the isolated runtime requires --linux-runtime")
-        query = "" if device is None else "?" + urlencode({"device": device})
-        return self._request(LINUX_RUNTIME_PATH + query)
+        query = {} if device is None else {"device": device}
+        if service != "http":
+            query["service"] = service
+        return self._request(LINUX_RUNTIME_PATH + ("?" + urlencode(query) if query else ""))
 
     def linux_runtime_probe(self, source, target, address):
         if not self.linux_runtime or not self.writable:
             raise ValueError("an isolated HTTP check requires --linux-runtime and --write")
         return self._request(LINUX_RUNTIME_PATH + "/probe", {"source": source, "target": target, "address": address})
+
+    def linux_runtime_dns(self, source, target, address, hostname):
+        if not self.linux_runtime or not self.writable:
+            raise ValueError("an isolated DNS check requires --linux-runtime and --write")
+        return self._request(LINUX_RUNTIME_PATH + "/probe", {"service": "dns", "source": source, "target": target,
+                                                           "address": address, "hostname": hostname})
 
     def linux_runtime_cancel(self, job_id):
         if not self.linux_runtime or not self.writable:
@@ -236,15 +248,19 @@ def create_server(sim, **options):
             return sim.ping(source,destination_ip)
     if sim.linux_runtime:
         @mcp.tool(annotations=read)
-        def packet_tracker_linux_runtime(device: str | None = None) -> dict:
-            """Discover the opt-in local Linux HTTP fixture, limits and eligible modeled lab endpoints."""
-            return sim.linux_runtime_info(device)
+        def packet_tracker_linux_runtime(device: str | None = None, service: str = "http") -> dict:
+            """Discover the opt-in local Linux HTTP or DNS fixture, limits and eligible modeled endpoints."""
+            return sim.linux_runtime_info(device, service)
 
         if sim.writable:
             @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False))
             def packet_tracker_isolated_http(source: str, target: str, address: str) -> dict:
                 """Check a modeled path and run one bounded HTTP health request over a temporary private Linux link."""
                 return sim.linux_runtime_probe(source, target, address)
+            @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False))
+            def packet_tracker_isolated_dns(source: str, target: str, address: str, hostname: str) -> dict:
+                """Check a modeled UDP path, then query a captured local DNS record with real dnsmasq on a private link."""
+                return sim.linux_runtime_dns(source, target, address, hostname)
             @mcp.tool(annotations=write)
             def packet_tracker_cancel_execution(job_id: str) -> dict:
                 """Cancel the current local isolated execution job by its exact ID."""
@@ -290,6 +306,7 @@ def create_server(sim, **options):
 
                 For package authoring use example, validate, export and start. Request hints with reveal_hint
                 and a hint_id. Use save_progress with an owner invitation to keep an unfinished investigation.
+                With --linux-runtime, Networking can verify_dns_observation using its observed ID.
                 Workstation mutations use the invitation token and current revision.
                 All operations are limited to a private modeled network.
                 """
@@ -301,7 +318,7 @@ def main():
     parser.add_argument("--port",type=int,default=8765)
     parser.add_argument("--write",action="store_true",help="explicitly enable simulator configuration and modeled probes")
     parser.add_argument("--investigations", action="store_true", help="expose the local modeled investigation tools")
-    parser.add_argument("--linux-runtime", action="store_true", help="expose the opt-in local Linux HTTP fixture")
+    parser.add_argument("--linux-runtime", action="store_true", help="expose the opt-in local Linux service checks")
     parser.add_argument("--config",action="store_true",help="print stdio MCP client configuration and exit")
     a=parser.parse_args()
     sim=Simulator(a.port,a.write,a.investigations,linux_runtime=a.linux_runtime)

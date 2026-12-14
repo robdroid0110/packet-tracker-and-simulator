@@ -4,8 +4,11 @@ from copy import deepcopy
 from secrets import token_urlsafe
 from threading import RLock
 
-from . import device_services, interface_evidence, investigation_assessment, investigation_events, network_intent, runtime
+from . import (change_analysis, configuration_impact, device_services, forwarding_evidence, interface_evidence,
+               investigation_assessment, investigation_dns, investigation_events, network_intent, runtime)
+from .batfish_runner import BatfishRunner, DEADLINE_SECONDS
 from .enterprise_workload import MAX_OBSERVATIONS, POLICY_DENIAL, Workload, apply_change, static_route
+from .execution_provider import RuntimeBusy, RuntimeCancelled, RuntimeUnavailable
 from .investigation_archive import CHECKPOINT_LIMIT, INVITATION_ROLES, REPORT_LIMIT, ReportArchive, invitation_digest, invitation_role
 from .investigation_package import (CHANGE_FIELDS, DIFFICULTIES, FORMAT, JOB_FIELDS, MAX_CHANGES, MAX_EDITABLE,
                                     MAX_HINT_COST, MAX_HINTS, MAX_JOBS, MAX_OBJECTIVES, MAX_RECOVERY_CHECKS, MAX_START, MAX_TIME,
@@ -22,7 +25,13 @@ CHECKPOINT_FORMAT = "packet-tracker.investigation-checkpoint"
 CHECKPOINT_VERSION = 1
 RESUME_FILE_FORMAT = "packet-tracker.investigation-invitations"
 PROGRESS_FIELDS = ("acknowledged", "revealed_hints", "verification", "last_edit", "last_rule", "last_service", "last_route")
-OPTIONAL_PROGRESS_FIELDS = ("last_interface",)
+OPTIONAL_PROGRESS_FIELDS = ("last_interface", "configuration_changes", "analysis_inputs", "dns_evidence")
+CHANGE_TARGET_FIELDS = {
+    "acl_rule": ("acl", "sequence"),
+    "service_state": ("service",),
+    "static_route": ("network",),
+    "interface_state": ("interface",),
+}
 
 
 class AccessDenied(LabError):
@@ -55,6 +64,20 @@ def schema():
         "change_kinds": {kind: {"required": sorted(required), "optional": sorted(optional)}
                          for kind, (required, optional) in CHANGE_FIELDS.items()},
         "intents": network_intent.schema(),
+        "configuration_impact": {"version": configuration_impact.VERSION, "basis": "modeled_preview",
+                                 "history_limit": configuration_impact.HISTORY_LIMIT,
+                                 "decision_bytes": configuration_impact.DETAIL_BYTES,
+                                 "transits_per_probe": forwarding_evidence.MAX_TRANSITS,
+                                 "hops_per_direction": forwarding_evidence.MAX_HOPS,
+                                 "citation_field": "change_citations"},
+        "independent_analysis": {"provider": "batfish", "version": change_analysis.VERSION,
+                                 "role": "networking", "max_flows": change_analysis.MAX_FLOWS,
+                                 "timeout_seconds": DEADLINE_SECONDS,
+                                 "scope": "captured static IPv4 TCP forwarding inputs on an opted-in Linux engine"},
+        "isolated_dns_evidence": {"version": investigation_dns.VERSION, "run_role": "networking",
+                                  "read_roles": list(ROLES), "input_limit": investigation_dns.INPUT_LIMIT,
+                                  "citation_limit": investigation_dns.EVIDENCE_LIMIT, "citation_field": "dns_citations",
+                                  "scope": "retained direct IPv4 DNS observations on an opted-in Linux engine"},
         "authoring": {
             "difficulties": DIFFICULTIES, "max_objectives": MAX_OBJECTIVES, "max_hints": MAX_HINTS,
             "max_jobs": MAX_JOBS, "max_changes": MAX_CHANGES, "max_editable": MAX_EDITABLE,
@@ -73,7 +96,7 @@ def schema():
                                                "preview_service_state", "set_service_state", "undo_service_change",
                                                "preview_static_route", "set_static_route", "undo_route_change",
                                                "preview_interface_state", "set_interface_state", "undo_interface_change",
-                                               "reveal_hint", "verify"],
+                                               "analyze_configuration", "verify_dns_observation", "reveal_hint", "verify"],
                                 "owner": ["save_progress", "close"]},
         "action_fields": {
             "example": ["profile (optional)"], "validate": ["challenge"], "export": ["challenge"],
@@ -85,7 +108,10 @@ def schema():
             "preview_service_state": ["change"], "set_service_state": ["change"], "undo_service_change": [],
             "preview_static_route": ["change"], "set_static_route": ["change"], "undo_route_change": [],
             "preview_interface_state": ["change"], "set_interface_state": ["change"], "undo_interface_change": [],
-            "submit": ["device", "interface, service or route", "endpoint_event (for service)", "baseline", "failure", "control", "summary"],
+            "analyze_configuration": ["change_id"],
+            "verify_dns_observation": ["observation"],
+            "submit": ["device", "interface, service or route", "endpoint_event (for service)", "baseline", "failure",
+                       "control", "summary", "change_citations (optional list)", "dns_citations (optional list of observation IDs)"],
         },
         "concurrency": "Participant mutations require run_id and the last revision returned by the API.",
         "package_keys": ["format", "version", "title", "brief", "network", "workstations", "editable_acls",
@@ -141,8 +167,27 @@ def _supports_service_finding(event, service, baseline, failure):
     )
 
 
+def _configuration_target(change):
+    return {key: change[key] for key in ("kind", "device", *CHANGE_TARGET_FIELDS[change["kind"]])}
+
+
+def _configuration_setting(lab, target):
+    name, kind = target["device"], target["kind"]
+    device = lab.devices[name]
+    if kind == "acl_rule":
+        return next((vars(rule).copy() for rule in device.acls[target["acl"]]
+                     if rule.sequence == target["sequence"]), None)
+    if kind == "service_state":
+        service = target["service"]
+        return {"enabled": device_services.enabled(device, service),
+                "listening": device_services.listening(device, service)}
+    if kind == "static_route":
+        return vars(static_route(lab, name, target["network"])).copy()
+    return interface_evidence.interface_state(lab, name, target["interface"])
+
+
 class Investigation:
-    def __init__(self, lab, manifest):
+    def __init__(self, lab, manifest, *, analysis_enabled=False, dns_enabled=False):
         self.id = token_urlsafe(12)
         self.invitation_digests = {}
         self.revision = 0
@@ -159,6 +204,11 @@ class Investigation:
         self.last_service = None
         self.last_route = None
         self.last_interface = None
+        self.configuration_changes = []
+        self.analysis_enabled = analysis_enabled
+        self.analysis_inputs = {}
+        self.dns_evidence = []
+        self.workload.dns_revision = 0 if dns_enabled else None
         self.workload.advance(manifest["start_at"])
 
     def _devices(self):
@@ -209,7 +259,7 @@ class Investigation:
                 }}
 
     @classmethod
-    def from_checkpoint(cls, run_id, revision, digests, snapshot):
+    def from_checkpoint(cls, run_id, revision, digests, snapshot, *, analysis_enabled=False, dns_enabled=False):
         fields(snapshot, {"format", "version", "run_id", "revision", "manifest", "network", "workload", "progress"})
         if (snapshot["format"] != CHECKPOINT_FORMAT or type(snapshot["version"]) is not int
                 or snapshot["version"] != CHECKPOINT_VERSION):
@@ -238,8 +288,16 @@ class Investigation:
         run.assessment = run.report_storage = None
         for key in PROGRESS_FIELDS:
             setattr(run, key, progress[key])
-        for key in OPTIONAL_PROGRESS_FIELDS:
-            setattr(run, key, progress.get(key))
+        run.last_interface = progress.get("last_interface")
+        run.configuration_changes = configuration_impact.read_history(progress.get("configuration_changes", []), revision)
+        run.analysis_enabled = analysis_enabled
+        run.analysis_inputs = progress.get("analysis_inputs", {})
+        if not isinstance(run.analysis_inputs, dict):
+            raise LabError("invalid saved configuration analysis inputs")
+        if any(item["revision"] > revision for item in workload.dns_inputs.values()):
+            raise LabError("saved DNS inputs exceed the investigation revision")
+        workload.dns_revision = revision if dns_enabled else None
+        run.dns_evidence = investigation_dns.evidence_from_checkpoint(progress.get("dns_evidence", []), run_id, revision)
         return run
 
     def _jobs(self, role):
@@ -284,6 +342,10 @@ class Investigation:
                   "verification": deepcopy(self.verification), "assessment": deepcopy(self.assessment)}
         if "intents" in self.manifest["rubric"]:
             public["recovery_intents"] = deepcopy(self.manifest["rubric"]["intents"])
+        if self.configuration_changes:
+            public["configuration_changes"] = deepcopy(self.configuration_changes)
+        if self.dns_evidence:
+            public["dns_evidence"] = [investigation_dns.summary(item) for item in self.dns_evidence]
         for key in ("difficulty", "objectives"):
             if key in self.manifest:
                 public[key] = deepcopy(self.manifest[key])
@@ -298,6 +360,9 @@ class Investigation:
             public["can_undo_route_change"] = self.last_route is not None
             public["interface_controls"] = self._interfaces()
             public["can_undo_interface_change"] = self.last_interface is not None
+            if self.analysis_enabled and not self.assessment:
+                public["analyzable_changes"] = [item["id"] for item in self.configuration_changes
+                                                if item["id"] in self.analysis_inputs and "independent_analysis" not in item]
         else:
             public.update(_auth_feed(lab))
         return public
@@ -308,7 +373,7 @@ class Investigation:
         evidence = runtime.view(self.workload.lab, label(device, 64), accounts=False)
         return {**evidence, "run_id": self.id, "revision": self.revision}
 
-    def packets(self, role, ident):
+    def packets(self, role, ident, *, include_dns=True):
         if role not in ROLES:
             raise AccessDenied("packet evidence requires a workstation")
         row = self.workload.observation(ident)
@@ -316,7 +381,14 @@ class Investigation:
             raise LabError("observation is missing or no longer retained")
         packets = self.workload.packets(row)
         count = row["last_packet"] - row["first_packet"] + 1 if row["first_packet"] is not None else 0
-        return {"ok": True, "observation": deepcopy(row), "packets": packets, "omitted": count - len(packets)}
+        result = {"ok": True, "observation": deepcopy(row), "packets": packets, "omitted": count - len(packets)}
+        if include_dns and row["kind"] == "dns":
+            evidence = next((item for item in self.dns_evidence if item["binding"]["observation"] == ident), None)
+            if evidence is not None:
+                result["dns_evidence"] = deepcopy(evidence)
+            elif role == "networking" and self.assessment is None and self.workload.dns_revision is not None:
+                result["can_verify_dns"] = str(ident) in self.workload.dns_inputs
+        return result
 
     def observations(self, role, before, query):
         if role not in ROLES:
@@ -371,8 +443,7 @@ class Investigation:
         return investigation_events.page(self.id, self.revision, self.workload, **cursor)
 
     def _rule(self, change):
-        rules = self.workload.lab.devices[change["device"]].acls[change["acl"]]
-        return next((vars(rule).copy() for rule in rules if rule.sequence == change["sequence"]), None)
+        return _configuration_setting(self.workload.lab, change)
 
     def _edit_rule(self, change):
         previous = self._rule(change)
@@ -382,10 +453,14 @@ class Investigation:
         self.last_edit = self.workload.clock
 
     def _policy_preview(self, change):
-        current = self._recovery_sample(deepcopy(self.workload))
+        target = _configuration_target(change)
+        old_setting = _configuration_setting(self.workload.lab, target)
+        before, after = {}, {}
+        current = self._recovery_sample(deepcopy(self.workload), before)
         trial = deepcopy(self.workload)
         apply_change(trial.lab, change)
-        proposed = self._recovery_sample(trial)
+        new_setting = _configuration_setting(trial.lab, target)
+        proposed = self._recovery_sample(trial, after)
 
         def projection(row):
             actual = row["observation"]
@@ -400,12 +475,66 @@ class Investigation:
 
         return {
             "ok": True, "revision": self.revision,
+            "impact": configuration_impact.compare(target, old_setting, new_setting, before, after),
             "preview": [{"label": before["label"], "expected": before["expected"],
                          "current": projection(before), "proposed": projection(after)}
                         for before, after in zip(current["checks"], proposed["checks"])],
             "intents": [{"assertion": before["assertion"], "current": intent_projection(before), "proposed": intent_projection(after)}
                         for before, after in zip(current["intents"], proposed["intents"])],
         }
+
+    def _record_configuration(self, change, edit, *, undo=False):
+        if change is None:
+            return edit()  # Use the normal undo error for this operation.
+        target = _configuration_target(change)
+        old_setting = _configuration_setting(self.workload.lab, target)
+        old_workload = deepcopy(self.workload)
+        if undo:
+            edit()
+        else:
+            edit(change)
+        new_setting = _configuration_setting(self.workload.lab, target)
+        before, after = {}, {}
+        self._recovery_sample(old_workload, before)
+        self._recovery_sample(deepcopy(self.workload), after)
+        revision = self.revision + 1
+        record = {
+            "id": f"C{revision}", "revision": revision, "time": self.workload.clock,
+            "action": "undone" if undo else "applied",
+            "impact": configuration_impact.compare(target, old_setting, new_setting, before, after),
+        }
+        self.configuration_changes.append(record)
+        if len(self.configuration_changes) > configuration_impact.HISTORY_LIMIT:
+            expired = self.configuration_changes.pop(0)
+            self.analysis_inputs.pop(expired["id"], None)
+        if self.analysis_enabled:
+            self._capture_analysis(record, old_workload.lab, before, after)
+
+    def _capture_analysis(self, record, previous, before, after):
+        rubric = self.manifest["rubric"]
+        try:
+            packet = change_analysis.prepare(self.id, record, (previous, self.workload.lab), (before, after),
+                                             (rubric["affected"], rubric["control"]))
+        except LabError as error:
+            record["analysis_input"] = {"unavailable": str(error)}
+        else:
+            record["analysis_input"] = change_analysis.binding(packet)
+            self.analysis_inputs[record["id"]] = packet
+        # Retain the newest compatible inputs within the checkpoint budget.
+        retained = {}
+        remaining = change_analysis.MAX_INPUTS
+        for item in reversed(self.configuration_changes):
+            ident = item["id"]
+            packet = self.analysis_inputs.get(ident)
+            if packet is None:
+                continue
+            size = len(change_analysis.encode(packet))
+            if size <= remaining:
+                retained[ident] = packet
+                remaining -= size
+            elif "independent_analysis" not in item:
+                item["analysis_input"]["unavailable"] = "the captured inputs aged out of the analysis storage budget"
+        self.analysis_inputs = retained
 
     def _undo_rule(self):
         if self.last_rule is None:
@@ -495,14 +624,21 @@ class Investigation:
         self.verification = None
         self.last_edit = self.workload.clock
 
-    def _recovery_sample(self, workload):
+    def _recovery_sample(self, workload, decisions=None):
         rubric = self.manifest["rubric"]
         lab = workload.lab
         observations = {}
 
         def probe(job):
             if job not in observations:
-                observations[job] = workload.probe(job)
+                if decisions is None:
+                    observations[job] = workload.probe(job)
+                else:
+                    with forwarding_evidence.capture(lab) as evidence:
+                        observed = workload.probe(job)
+                    observations[job] = observed
+                    decisions[job] = {**evidence, "label": workload.jobs[job]["label"],
+                                      "result": {"ok": observed["ok"], "reason": observed.get("reason")}}
             return observations[job]
 
         checks = []
@@ -572,6 +708,8 @@ class Investigation:
             raise LabError("endpoint events are used with service findings")
         alert = next((alert for alert in self.workload.alerts if alert["id"] == self.acknowledged), None)
         samples = self.verification["samples"]
+        citations = configuration_impact.citations(self.configuration_changes, body.get("change_citations", []), samples)
+        dns_citations = investigation_dns.citations(self.dns_evidence, body.get("dns_citations", []))
         checks = [check for sample in samples for check in sample["checks"]]
         intent_checks = [check for sample in samples for check in sample["intents"]]
         recovery_criterion = ("Verified workflows and network intent in both recovery samples" if intent_checks
@@ -596,10 +734,14 @@ class Investigation:
                                               titles={"finding": component_criterion, "recovery": recovery_criterion},
                                               hints_used=hints_used)
         self.assessment = {**grade, "finding": findings, "evidence": deepcopy(observations), "summary": note,
-                           "capture": self.packets("soc", failure["id"]),
+                           "capture": self.packets("soc", failure["id"], include_dns=False),
                            "verification": deepcopy(self.verification), "submitted_at": self.workload.clock}
         if runtime_event is not None:
             self.assessment["endpoint_evidence"] = {"device": findings["device"], "event": deepcopy(runtime_event)}
+        if citations:
+            self.assessment["configuration_changes"] = deepcopy(citations)
+        if dns_citations:
+            self.assessment["dns_evidence"] = deepcopy(dns_citations)
 
     def action(self, role, body):
         action = body.get("action")
@@ -622,12 +764,14 @@ class Investigation:
         roles, parameters = limits[action]
         if role not in roles:
             raise AccessDenied("this workstation cannot perform that action")
-        optional = {"interface", "service", "route", "endpoint_event"} if action == "submit" else ()
+        optional = {"interface", "service", "route", "endpoint_event", "change_citations", "dns_citations"} if action == "submit" else ()
         fields(body, {"action", "run_id", "revision"} | parameters, optional)
         if integer(body["revision"], 0, 1_000_000_000) != self.revision:
             raise StaleRevision("the investigation changed; refresh the workstation")
         if self.assessment is not None:
             raise LabError("this investigation is complete")
+        if action in ("advance", "probe", "verify") and self.workload.dns_revision is not None:
+            self.workload.dns_revision = self.revision + 1
         if action == "advance":
             seconds = integer(body["seconds"], 1, 60)
             if self.workload.clock + seconds > MAX_TIME:
@@ -660,36 +804,36 @@ class Investigation:
                 raise AccessDenied("this ACL is outside Networking's change scope")
             if action == "preview_acl_rule":
                 return self._policy_preview(change)
-            self._edit_rule(change)
+            self._record_configuration(change, self._edit_rule)
         elif action == "undo_acl_change":
-            self._undo_rule()
+            self._record_configuration(self.last_rule and self.last_rule["change"], self._undo_rule, undo=True)
         elif action in {"preview_service_state", "set_service_state"}:
             change = change_spec(self.workload.lab, body["change"])
             if change["kind"] != "service_state" or not editable_change(self.manifest, change):
                 raise AccessDenied("this service is outside Networking's change scope")
             if action == "preview_service_state":
                 return self._policy_preview(change)
-            self._edit_service(change)
+            self._record_configuration(change, self._edit_service)
         elif action == "undo_service_change":
-            self._undo_service()
+            self._record_configuration(self.last_service, self._undo_service, undo=True)
         elif action in {"preview_static_route", "set_static_route"}:
             change = change_spec(self.workload.lab, body["change"])
             if change["kind"] != "static_route" or not editable_change(self.manifest, change):
                 raise AccessDenied("this static route is outside Networking's change scope")
             if action == "preview_static_route":
                 return self._policy_preview(change)
-            self._edit_route(change)
+            self._record_configuration(change, self._edit_route)
         elif action == "undo_route_change":
-            self._undo_route()
+            self._record_configuration(self.last_route and self.last_route["change"], self._undo_route, undo=True)
         elif action in {"preview_interface_state", "set_interface_state"}:
             change = change_spec(self.workload.lab, body["change"])
             if change["kind"] != "interface_state" or not editable_change(self.manifest, change):
                 raise AccessDenied("this interface is outside Networking's change scope")
             if action == "preview_interface_state":
                 return self._policy_preview(change)
-            self._edit_interface(change)
+            self._record_configuration(change, self._edit_interface)
         elif action == "undo_interface_change":
-            self._undo_interface()
+            self._record_configuration(self.last_interface, self._undo_interface, undo=True)
         elif action == "verify":
             if self.workload.clock + RECOVERY_INTERVAL > MAX_TIME:
                 raise LabError("insufficient simulation time for two recovery samples")
@@ -701,10 +845,13 @@ class Investigation:
 
 
 class Sessions:
-    def __init__(self, report_file=None):
+    def __init__(self, report_file=None, *, linux_runtime=None):
         self._runs = {}
         self._lock = RLock()
         self._reports = ReportArchive(report_file) if report_file is not None else None
+        self._analyzer = BatfishRunner.configured()
+        self._linux_runtime = linux_runtime
+        self._dns_enabled = linux_runtime is not None and linux_runtime.enabled
 
     def start(self, challenge=None, *, profile=None):
         with self._lock:
@@ -714,7 +861,7 @@ class Sessions:
             if challenge is None:
                 challenge = reference_package("policy" if profile is None else profile)
             lab, manifest = validate(challenge)
-            run = Investigation(lab, manifest)
+            run = Investigation(lab, manifest, analysis_enabled=self._analyzer is not None, dns_enabled=self._dns_enabled)
             tokens = {role: token_urlsafe(32) for role in INVITATION_ROLES}
             run.invitation_digests = {role: invitation_digest(token) for role, token in tokens.items()}
             self._runs[run.id] = run
@@ -743,7 +890,8 @@ class Sessions:
         if stored is None:
             raise AccessDenied("invalid investigation invitation")
         revision, digests, snapshot = stored
-        run = Investigation.from_checkpoint(run_id, revision, digests, snapshot)
+        run = Investigation.from_checkpoint(run_id, revision, digests, snapshot,
+                                            analysis_enabled=self._analyzer is not None, dns_enabled=self._dns_enabled)
         self._make_room()
         self._runs[run_id] = run
         return run, invitation_role(digests, token)
@@ -779,7 +927,95 @@ class Sessions:
             run, role = self._access(run_id, token)
             return run.events(role, **cursor)
 
+    def _analyze_configuration(self, body, token):
+        with self._lock:
+            run, role = self._access(body.get("run_id"), token)
+            if role != "networking":
+                raise AccessDenied("independent analysis requires a Networking workstation")
+            fields(body, {"action", "run_id", "revision", "change_id"})
+            if integer(body["revision"], 0, 1_000_000_000) != run.revision:
+                raise StaleRevision("the investigation changed; refresh the workstation")
+            if run.assessment is not None:
+                raise LabError("this investigation is complete")
+            ident = label(body["change_id"], 11)
+            record = next((item for item in run.configuration_changes if item["id"] == ident), None)
+            if record is None:
+                raise LabError("the configuration change is missing or no longer retained")
+            if "independent_analysis" in record:
+                return run.view(role)
+            if self._analyzer is None:
+                raise RuntimeUnavailable("Enable the optional local Batfish analyzer first.")
+            packet = run.analysis_inputs.get(ident)
+            if packet is None or record.get("analysis_input") != change_analysis.binding(packet):
+                raise LabError("compatible forwarding inputs are unavailable for this change")
+            packet = deepcopy(packet)
+
+        try:
+            result = self._analyzer.analyze(packet)
+        except (RuntimeBusy, RuntimeCancelled) as error:
+            raise StaleRevision(str(error)) from error
+
+        with self._lock:
+            run, role = self._access(body["run_id"], token)
+            candidate = deepcopy(run)
+            record = next((item for item in candidate.configuration_changes if item["id"] == ident), None)
+            if candidate.assessment is not None or record is None or record.get("analysis_input") != result["binding"]:
+                raise StaleRevision("the analyzed change is no longer available for this investigation")
+            if "independent_analysis" in record:
+                return run.view(role)
+            record["independent_analysis"] = result
+            candidate.revision += 1
+            if candidate.progress_saved:
+                self._reports.write_checkpoint(run.id, candidate.revision, run.invitation_digests,
+                                               candidate.checkpoint(), expected_revision=run.revision)
+            self._runs[run.id] = candidate
+            return candidate.view(role)
+
+    def _verify_dns_observation(self, body, token):
+        with self._lock:
+            run, role = self._access(body.get("run_id"), token)
+            if role != "networking":
+                raise AccessDenied("isolated DNS verification requires a Networking workstation")
+            fields(body, {"action", "run_id", "revision", "observation"})
+            revision = integer(body["revision"], 0, 1_000_000_000)
+            if revision != run.revision:
+                raise StaleRevision("the investigation changed; refresh the workstation")
+            if run.assessment is not None:
+                raise LabError("this investigation is complete")
+            observation = integer(body["observation"], 1, 1_000_000_000)
+            if any(item["binding"]["observation"] == observation for item in run.dns_evidence):
+                return run.view(role)
+            if not self._dns_enabled:
+                raise RuntimeUnavailable("Enable the isolated Linux runtime before verifying DNS.")
+            captured = run.workload.dns_inputs.get(str(observation))
+            if captured is None:
+                raise LabError("compatible captured DNS inputs are unavailable for this observation")
+            captured = deepcopy(captured)
+
+        try:
+            result = self._linux_runtime.replay_dns(captured["modeled"])
+        except (RuntimeBusy, RuntimeCancelled) as error:
+            raise StaleRevision(str(error)) from error
+
+        with self._lock:
+            run, role = self._access(body["run_id"], token)
+            if run.revision != revision or run.workload.dns_inputs.get(str(observation)) != captured:
+                raise StaleRevision("the investigation changed during isolated DNS verification; refresh the workstation")
+            candidate = deepcopy(run)
+            record = investigation_dns.record(run.id, captured, result)
+            candidate.dns_evidence = [*candidate.dns_evidence, record][-investigation_dns.EVIDENCE_LIMIT:]
+            candidate.revision += 1
+            if candidate.progress_saved:
+                self._reports.write_checkpoint(run.id, candidate.revision, run.invitation_digests,
+                                               candidate.checkpoint(), expected_revision=run.revision)
+            self._runs[run.id] = candidate
+            return candidate.view(role)
+
     def action(self, body, token):
+        if body.get("action") == "analyze_configuration":
+            return self._analyze_configuration(body, token)
+        if body.get("action") == "verify_dns_observation":
+            return self._verify_dns_observation(body, token)
         with self._lock:
             run, role = self._access(body.get("run_id"), token)
             action = body.get("action")

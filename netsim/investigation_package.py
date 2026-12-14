@@ -30,7 +30,8 @@ MAX_OBJECTIVES = 8
 MAX_HINTS = 12
 MAX_HINT_COST = 100
 REFERENCE_PROFILES = {"policy": "Reference investigation", "session": "Session investigation",
-                      "routing": "Routing investigation", "interface": "Interface investigation"}
+                      "routing": "Routing investigation", "interface": "Interface investigation",
+                      "dns": "DNS investigation"}
 JOB_FIELDS = {
     "login": ({"username", "password"}, set()),
     "session": ({"username", "password"}, {"protocol", "timeout"}),
@@ -521,4 +522,25 @@ def reference_package(profile="policy"):
              "device": device, "interface": port, "admin_up": True, "operational_up": True}
             for index, port in enumerate(ports, 1)
         ]
+    elif profile == "dns":
+        hostname = "portal.enterprise.test"
+        apply(lab, {"device": reference.DNS, "action": "dns_record", "type": "CNAME", "name": hostname,
+                    "value": inventory["INTRANET"]["dns_name"], "ttl": 91})
+        job("dns-soc", "dns", "SOC portal lookup", "SOC-01", "INTRANET", 2,
+            hostname=hostname, interval=12, alert_after=2, manual=True)
+        job("dns-it", "dns", "IT portal lookup control", "IT-01", "INTRANET", 5,
+            hostname=hostname, interval=12)
+        job("dns-missing", "dns", "Retired hostname check", "IT-01", "INTRANET", 11,
+            hostname="retired.enterprise.test")
+        change = {"kind": "acl_rule", "device": reference.CORE, "acl": reference.SERVICES_ACL,
+                  "action": "deny", "protocol": "udp", "source": inventory["SOC-01"]["ip"],
+                  "destination": inventory[reference.DNS]["ip"], "sequence": 5, "destination_port": 53}
+        package.update(title="Enterprise DNS investigation", network=lab.to_dict(),
+                       brief=("The SOC workstation has lost access to the employee portal by name. Compare its DNS "
+                              "observations with the IT control, coordinate a scoped repair, then verify DNS recovery "
+                              "and the existing management restrictions."),
+                       editable_acls=[{"device": reference.CORE, "name": reference.SERVICES_ACL}],
+                       changes=[{"offset": 30, "change": change}], reference_repair=[{**change, "action": "permit"}])
+        package["rubric"].update(affected="dns-soc", control="dns-it")
+        package["rubric"]["recovery_checks"].update({"dns-soc": "success", "dns-it": "success"})
     return package

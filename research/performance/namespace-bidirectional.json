@@ -100,7 +100,7 @@
       "pt-gateway-a",
       "pt-gateway-b"
     ],
-    "router_peak_rss_kib": 26560
+    "router_peak_rss_kib": 25956
   },
-  "elapsed_ms": 3632.0
+  "elapsed_ms": 3652.27
 }

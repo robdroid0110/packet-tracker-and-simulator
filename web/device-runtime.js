@@ -2,7 +2,6 @@
   'use strict';
 
   const path = '/api/device-runtime';
-  const linuxPath = '/api/linux-runtime';
   const element = (tag, text) => {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -141,124 +140,6 @@
     return data;
   }
 
-  function captureDownload(wire) {
-    const bytes = Uint8Array.from(atob(wire.pcap), character => character.charCodeAt(0));
-    const url = URL.createObjectURL(new Blob([bytes], {type: 'application/vnd.tcpdump.pcap'}));
-    const link = element('a');
-    link.href = url;
-    link.download = 'isolated-http.pcap';
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  async function attachLinuxCheck(parent, target) {
-    const url = linuxPath + '?' + new URLSearchParams({device: target});
-    let initial;
-    try { initial = await request(url); } catch { return; }
-    if (!parent.isConnected || !initial.enabled) return;
-    const section = element('details');
-    section.append(element('summary', 'Isolated HTTP check'));
-    const options = element('div');
-    const feedback = element('p');
-    feedback.setAttribute('role', 'status');
-    const result = element('div');
-    section.append(options, feedback, result);
-    parent.append(section);
-
-    function showOptions(info) {
-      options.replaceChildren();
-      if (!info.available || !info.addresses.length || !info.sources.length) {
-        feedback.textContent = info.unavailable_reason || 'Assign IPv4 addresses to a client and this server.';
-        return;
-      }
-      const form = element('form');
-      function choice(label, name, values) {
-        const field = element('label', label);
-        const select = element('select');
-        select.name = name;
-        for (const value of values) select.add(new Option(value, value));
-        field.append(select);
-        form.append(field);
-      }
-      choice('Modeled client', 'source', info.sources);
-      choice('Server IPv4', 'address', info.addresses);
-      const run = element('button', 'Run isolated HTTP check');
-      form.append(run);
-      options.append(form);
-      const jobStatus = element('p', 'Execution provider idle');
-      const refresh = button('Refresh execution status', () => refreshJob());
-      let activeId = null, pending = false, generation = 0;
-      const cancel = button('Cancel displayed execution job', async () => {
-        const id = activeId;
-        if (!id) return;
-        cancel.disabled = true;
-        try {
-          await request(linuxPath + '/cancel', {job_id: id});
-          jobStatus.textContent = 'Cancellation requested · ' + id.slice(0, 8);
-        } catch (error) {
-          jobStatus.textContent = error.message;
-        } finally {
-          await refreshJob();
-        }
-      });
-      cancel.disabled = true;
-      options.append(jobStatus, refresh, cancel);
-      async function refreshJob() {
-        const sequence = ++generation;
-        try {
-          const state = await request(linuxPath);
-          if (sequence !== generation || !jobStatus.isConnected) return;
-          const active = state.lifecycle?.active;
-          activeId = active?.id || null;
-          cancel.disabled = !activeId || active.phase === 'cancelling';
-          jobStatus.textContent = active ? 'Execution ' + active.phase + ' · ' + active.id.slice(0, 8) :
-            'Execution provider idle' + (state.lifecycle?.last ? ' · Last job: ' + state.lifecycle.last.outcome : '');
-        } catch (error) {
-          if (sequence !== generation) return;
-          activeId = null;
-          cancel.disabled = true;
-          jobStatus.textContent = error.message;
-        }
-      }
-      refreshJob();
-      form.addEventListener('submit', async event => {
-        event.preventDefault();
-        if (run.disabled) return;
-        run.disabled = true;
-        pending = true;
-        const poll = setInterval(() => {
-          if (!pending || !section.isConnected) clearInterval(poll);
-          else refreshJob();
-        }, 200);
-        result.replaceChildren();
-        feedback.textContent = 'Checking the modeled path and isolated service…';
-        try {
-          const check = await request(linuxPath + '/probe', {target, ...Object.fromEntries(new FormData(form))});
-          const {modeled, wire} = check;
-          const reason = modeled.reason;
-          feedback.textContent = wire ? `HTTP ${wire.status} · ${wire.capture_bytes} capture bytes · Worker stopped` :
-            `Blocked by the model · ${[reason?.code, reason?.device, reason?.interface].filter(Boolean).join(' · ')} · Worker idle`;
-          table(result, 'Modeled paths', ['Direction', 'Devices'], ['forward', 'reply'].map(direction =>
-            [direction === 'forward' ? 'Forward' : 'Reply', modeled.paths[direction].join(' → ') || '—']));
-          if (wire) {
-            result.append(element('p', `Isolated Ethernet ${wire.client} → ${wire.server} · GET /health`),
-              button('Download Ethernet capture', () => captureDownload(wire)));
-          }
-        } catch (error) {
-          feedback.textContent = error.message;
-        } finally {
-          pending = false;
-          clearInterval(poll);
-          run.disabled = false;
-          await refreshJob();
-        }
-      });
-    }
-    showOptions(initial);
-  }
-
   function open(device, body) {
     const root = element('div');
     root.className = 'pt-runtime-panel';
@@ -305,7 +186,9 @@
         busy = false;
       }
     }
-    if (device.kind === 'server') attachLinuxCheck(advanced, device.name);
+    if (device.kind === 'server') {
+      window.PacketTrackerIsolatedRuntime?.mount(advanced, device.name);
+    }
     load();
   }
 
