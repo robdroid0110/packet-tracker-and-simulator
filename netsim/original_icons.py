@@ -10,6 +10,11 @@ MUTED = "#b7c9da"
 
 def icon_svg(identifier: str) -> bytes:
     """Draw a generic icon based on a semantic asset identifier."""
+    if identifier.startswith("classic-device/"):
+        from .classic_icons import classic_svg
+        classic = classic_svg(identifier)
+        if classic is not None:
+            return classic
     tokens = re.sub(r"[^a-z0-9]+", " ", identifier.lower())
     def has(*words: str) -> bool:
         return any(word in tokens for word in words)

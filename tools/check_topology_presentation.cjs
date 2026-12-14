@@ -19,6 +19,36 @@ const fs=require('fs'),os=require('os'),path=require('path'),assert=require('ass
   page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(10000);
   await page.goto(url);await page.waitForFunction(()=>document.querySelectorAll('.diagram-edge').length===3);
   assert.equal(await page.locator('.diagram-label').count(),6);
+  await page.waitForFunction(()=>[...document.querySelectorAll('#nodes .device-icon img')].every(img=>img.complete&&img.naturalWidth>0));
+  assert.equal(await page.locator('#nodes .classic-canvas img').count(),5);
+  assert.equal(await page.locator('#nodes .classic-canvas img').first().getAttribute('src'),process.env.PACKETTRACKER_CANVAS_ART?'/assets/canvas-art/router.png':'/assets/icons/classic-device/router.svg');
+  assert.equal(await page.locator('.diagram-cable[stroke="#000"]').count(),3);
+  assert.equal(await page.locator('.diagram-signal').count(),6);
+  assert.equal(await page.locator('.diagram-signal[data-end="0"]').count(),3);
+  assert.equal(await page.locator('.pt-model-label').count(),5);
+  assert.equal(await page.locator('.node[data-name="R1"] .pt-model-label').textContent(),await page.evaluate(()=>modelSpec(state.devices.R1).label));
+  assert.equal(await page.locator('.node[data-name="R1"] .name').textContent(),'R1 ');
+  assert.equal(await page.locator('.node[data-name="R1"] .ipline').isVisible(),false);
+  if(process.env.PACKETTRACKER_CANVAS_ART){
+   assert.equal(await page.locator('#nodes .pt-local-canvas-art').count(),5);
+   assert.equal(await page.locator('.node[data-name="R1"] .device-icon').evaluate(e=>e.offsetWidth),45);
+   const badHost=await new Promise((resolve,reject)=>{require('node:http').get(url+'/assets/canvas-art/router.png',{headers:{Host:'invalid.test'}},response=>{response.resume();resolve(response.statusCode)}).on('error',reject)});
+   assert.equal(badHost,404);
+   const badOrigin=await fetch(url+'/assets/canvas-art/router.png',{headers:{Origin:'http://invalid.test'}});
+   assert.equal(badOrigin.status,404);
+   const invalid=await fetch(url+'/assets/canvas-art/not-present.png');
+   assert.equal(invalid.status,404);
+  }
+
+  // A down copper link retains its cable type and reports downward red endpoint triangles.
+  await command('down R1 g0/0');await page.evaluate(()=>fetchState());
+  const failed=page.locator('.diagram-edge[data-a="R1"][data-b="S1"]');
+  assert.equal(await failed.locator('.diagram-cable').getAttribute('stroke'),'#000');
+  assert.equal(await failed.locator('polygon.diagram-signal[data-signal="red"]').count(),2);
+  await command('up R1 g0/0');await page.evaluate(()=>fetchState());
+  assert.equal(await failed.locator('polygon.diagram-signal[data-signal="green"]').count(),2);
+
+
   assert.equal((await page.locator('.diagram-cable').first().getAttribute('d')).split('L').length,2,'Single connections stay straight');
   // Focus from keyboard reveals only related links and preserves normal node interaction.
   await page.locator('.node[data-name="P1"]').focus();
@@ -83,8 +113,13 @@ const fs=require('fs'),os=require('os'),path=require('path'),assert=require('ass
   // An actual pointer drag updates the drawn cable before release, then saves its endpoint.
   const node=page.locator('.node[data-name="P1"]'),box=await node.boundingBox();
   const old=await page.locator('.diagram-edge[data-b="P1"] .diagram-cable').getAttribute('d');
+  const signal=page.locator('.diagram-edge[data-b="P1"] .diagram-signal[data-end="1"]');
+  const signalGeometry=()=>signal.evaluate(el=>el.getAttribute('points')||[el.getAttribute('cx'),el.getAttribute('cy')].join(','));
+  const oldSignal=await signalGeometry();
+
   await page.mouse.move(box.x+25,box.y+15);await page.mouse.down();await page.mouse.move(box.x+85,box.y+35,{steps:3});
   assert.notEqual(await page.locator('.diagram-edge[data-b="P1"] .diagram-cable').getAttribute('d'),old);
+  assert.notEqual(await signalGeometry(),oldSignal,'Endpoint status marker follows the dragged device');
   await page.mouse.up();await page.waitForFunction(()=>state.devices.P1.x===510);
   // Smaller screens still expose the control through the horizontally scrollable toolbar.
   for(const width of [1024,768]){await page.setViewportSize({width,height:768});await page.locator('#topologyDisplayBtn').click();assert(await page.locator('#diagramOptions').isVisible());await page.locator('#diagramOptions').getByRole('button',{name:'Close',exact:true}).click()}

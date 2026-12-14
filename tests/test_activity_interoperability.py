@@ -15,7 +15,7 @@ from netsim.model import LabError, NetworkLab
 from netsim.lab_import import import_pkt,decode_file
 from netsim.pkt_export import export_pkt
 from netsim.pkt_codec.pt_crypto import encrypt_pkt,decrypt_pkt
-from netsim.activity import progress,validate_activity
+from netsim.activity import progress,validate_activity,activity_identity
 
 
 class ActivityImportTests(unittest.TestCase):
@@ -80,6 +80,15 @@ class ActivityImportTests(unittest.TestCase):
         self.assertLess(p['supported_passed'],p['supported_checks'])
         lab.set_ip('R1','g0/0','192.0.2.254/24')
         self.assertGreater(progress(lab)['supported_passed'],p['supported_passed'])
+
+    def test_activity_identity_stable_across_study_progress_and_config(self):
+        lab,_=import_pkt(self.synthetic_activity(),filename='Demo CCNA.pka')
+        identity=progress(lab)['activity_id']
+        lab.activity['completed_pages']=[0]
+        lab.set_ip('R1','g0/0','192.0.2.254/24')
+        self.assertEqual(identity,progress(lab)['activity_id'])
+        lab.activity['pages'][0]['text']+=' revised'
+        self.assertNotEqual(identity,activity_identity(lab.activity))
 
     def test_pka_activity_persists_in_native_json(self):
         lab,_=import_pkt(self.synthetic_activity(),filename='Demo CCNA.pka')

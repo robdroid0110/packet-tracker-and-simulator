@@ -1,106 +1,39 @@
-/* Local .pka activity mode. Instruction text is inert; no teacher HTML executes. */
+/* Open the activity in a real browser/desktop window, sharing the local engine. */
 (() => {
  'use strict';
  const button=document.getElementById('activityBtn');
  const exportButton=document.getElementById('savePktBtn');
- const frame=document.createElement('dialog');
- frame.id='ptActivity';
- frame.setAttribute('aria-label','Learning activity');
- frame.innerHTML=[
-  '<div class="pt-activity-header"><div><strong id="ptActivityTitle">Learning activity</strong>',
-  '<small id="ptActivityVersion"></small></div>',
-  '<button id="ptActivityClose" aria-label="Close learning activity">×</button></div>',
-  '<div class="pt-activity-counts"><span id="ptActivityPageCount"></span>',
-  '<span id="ptActivityReviewed"></span><span id="ptActivityCheckCount"></span></div>',
-  '<div class="pt-activity-body"><nav id="ptActivityPages" aria-label="Instruction pages"></nav>',
-  '<section class="pt-activity-reading"><h3 id="ptActivityHeading"></h3>',
-  '<pre id="ptActivityText"></pre>',
-  '<label class="pt-activity-reviewed"><input id="ptActivityReview" type="checkbox" />',
-  ' Mark this section reviewed</label><div class="pt-activity-actions">',
-  '<button id="ptActivityPrevious">Previous</button>',
-  '<button id="ptActivityNext">Next</button>',
-  '<button id="ptActivityCheck">Check supported fields</button></div>',
-  '<p id="ptActivityCaution">Independent supported-field checks only.',
-  ' This is not the official activity assessment or grading system.',
-  ' Save native JSON to retain study progress.</p></section></div>'
- ].join('');
- document.body.append(frame);
- const get=id=>frame.querySelector('#'+id);
- let index=0,report=null,busy=false;
- const endpoint=async(path,body)=>{
-  const response=await fetch(path,body?{
-   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
-  }:undefined);
+ let popup=null;
+ async function endpoint(path,body){
+  const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const result=await response.json();
-  if(!response.ok||result.ok===false)throw Error(result.error||'Learning activity operation failed');
+  if(!response.ok||result.ok===false)throw Error(result.error||'Activity operation failed');
   return result;
- };
+ }
  function refresh(){
   const active=!!state?.activity;
   button.hidden=!active;button.disabled=!active;
+  if(!active&&popup&&!popup.closed){popup.close();popup=null}
+  button.setAttribute('aria-expanded',String(!!(popup&&!popup.closed)));
   exportButton.title=active?'Export network only; activity study progress requires native JSON':'Export network-only PKT';
   return active;
  }
- function statusText(){
-  if(!report)return;
-  get('ptActivityTitle').textContent=report.title;
-  get('ptActivityVersion').textContent=report.source_version?'Format '+report.source_version:'';
-  get('ptActivityPageCount').textContent=report.total_pages+' instruction section(s)';
-  get('ptActivityReviewed').textContent=report.reviewed_pages+' reviewed';
-  get('ptActivityCheckCount').textContent=report.supported_passed+'/'+report.supported_checks+' supported checks matched';
- }
- function render(){
-  if(!report)return;
-  index=Math.max(0,Math.min(index,report.pages.length-1));
-  statusText();
-  const nav=get('ptActivityPages');nav.replaceChildren();
-  report.pages.forEach((page,i)=>{
-   const item=document.createElement('button');item.type='button';
-   item.textContent=(report.completed_pages.includes(i)?'✓ ':'')+(i+1)+'. '+page.title;
-   item.classList.toggle('active',i===index);
-   item.setAttribute('aria-current',i===index?'step':'false');
-   item.onclick=()=>{index=i;render()};
-   nav.append(item);
-  });
-  const page=report.pages[index];
-  get('ptActivityHeading').textContent=page?.title||'No instruction pages';
-  get('ptActivityText').textContent=page?.text||'This activity has no readable instruction pages.';
-  get('ptActivityText').scrollTop=0;
-  get('ptActivityReview').disabled=!page||busy;
-  get('ptActivityReview').checked=report.completed_pages.includes(index);
-  get('ptActivityPrevious').disabled=index===0;
-  get('ptActivityNext').disabled=index>=report.pages.length-1;
- }
- async function load(){
-  const result=await endpoint('/api/activity');
-  report=result.activity;
-  if(!report)throw Error('No learning activity loaded');
-  render();
- }
- async function open(){
+ async function open({reset=false}={}){
   if(!refresh())return;
-  await load();
-  if(!frame.open)frame.showModal();
+  if(popup&&!popup.closed){
+   popup.postMessage({type:'pt-activity-refresh',reset},location.origin);
+   popup.focus();
+  }else{
+   popup=window.open('/activity.html'+(reset?'?reset=1':''),'packet-tracker-activity',
+     'popup=yes,width=920,height=720,resizable=yes,scrollbars=yes');
+   if(!popup){status('Activity window was blocked. Click Activity in the toolbar to open it.');return}
+   popup.focus();
+  }
+  refresh();
  }
- button.onclick=()=>open().catch(err=>alert(err.message));
- get('ptActivityClose').onclick=()=>frame.close();
- get('ptActivityPrevious').onclick=()=>{index--;render()};
- get('ptActivityNext').onclick=()=>{index++;render()};
- get('ptActivityReview').onchange=async()=>{
-  if(busy)return;busy=true;
-  try{
-   const result=await endpoint('/api/activity/action',
-    {action:'mark_page',page:index,reviewed:get('ptActivityReview').checked});
-   report=result.activity;
-   render();
-  }catch(err){alert(err.message);render()}finally{busy=false}
- };
- get('ptActivityCheck').onclick=async()=>{
-  try{
-   const result=await endpoint('/api/activity/action',{action:'check_work'});
-   report=result.activity;render();
-  }catch(err){alert(err.message)}
- };
+ function close(){if(popup&&!popup.closed)popup.close();popup=null;refresh()}
+ button.onclick=()=>open().catch(err=>status(err.message));
+ window.addEventListener('pagehide',()=>{if(popup&&!popup.closed)popup.close()});
  exportButton.onclick=async()=>{
   try{
    const message=state?.activity
@@ -123,5 +56,5 @@
  };
  if(window.ptInitialReady)window.ptInitialReady.then(refresh).catch(()=>{});
  setInterval(refresh,1500);
- window.PacketTrackerActivity={open,refresh,progress:()=>report,close:()=>frame.close()};
+ window.PacketTrackerActivity={open,refresh,close};
 })();

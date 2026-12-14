@@ -21,7 +21,7 @@
   for(const [name,g]of Object.entries(settings().groups||{})){
    const row=document.createElement('div');row.className='diagram-group-row';const text=document.createElement('span');text.textContent=name+' · '+g.members.length+' devices';row.append(text,button(g.collapsed?'Expand':'Collapse',safely(async()=>{await mutate({action:'diagram_collapse',name,collapsed:!g.collapsed});controls()})),button('Ungroup',safely(async()=>{await mutate({action:'diagram_ungroup',name});controls()})));dialog.append(row);
   }
-  const hint=document.createElement('p');hint.textContent='Port lights: green = up/forwarding, amber = spanning-tree blocked, red = link down, black = console. Solid = standard cable, dashed = crossover, cyan = fiber. The indicators show real simulator status, not packet direction. Select a cable for interface details. Escape clears focus.';dialog.append(hint,button('Close',()=>dialog.close()));
+  const hint=document.createElement('p');hint.textContent='Port lights: green = up/forwarding, amber = spanning-tree blocked, red downward triangle = link down, black = console. Black = copper, dashed = crossover, orange = fiber, blue = console, red zigzag = serial. Link status is indicated at endpoints. The indicators show real simulator status, not packet direction. Select a cable for interface details. Escape clears focus.';dialog.append(hint,button('Close',()=>dialog.close()));
  }
  const launcher=button('Topology display',()=>{controls();dialog.showModal()});launcher.id='topologyDisplayBtn';document.getElementById('toolRail').append(launcher);
  const banner=document.createElement('div');banner.id='diagramPreview';banner.hidden=true;work.append(banner);
@@ -34,11 +34,32 @@
  }
  const oldDraw=drawLink;drawLink=function(l){if(!logical())oldDraw(l)};
  const oldRender=renderTopology;
- renderTopology=function(){
+ let renderedView=null,renderedCatalog=null;
+ function logicalViewKey(){
+  // Only include the data used to draw the logical workspace. Packet events,
+  // learned tables and service journals update independently of the canvas.
+  const devices=Object.entries(state.devices).map(([name,d])=>
+   [name,d.kind,d.model,d.x,d.y,d.powered,Object.values(d.interfaces).map(p=>p.ip).filter(Boolean)]);
+  return JSON.stringify([
+   window.PacketTrackerLogicalContext?.().cluster,zoom,innerWidth,innerHeight,
+   document.documentElement.style.getPropertyValue('--pt-global-scale'),
+   selected,linkSource,activeTool,[...(window.PacketTrackerWorkspace?.selected||[])],
+   devices,state.links,state.notes,state.clusters,state.device_icons,state.cluster_icons,
+   state.location_backgrounds,state.workspace_tools?.diagram,state.workspace_tools?.viewport
+  ]);
+ }
+ renderTopology=function({reuseLogicalCanvas=false}={}){
+  const key=logical()&&!preview&&!window.ptPointerActive?logicalViewKey():null;
+  if(reuseLogicalCanvas&&key!==null&&key===renderedView&&catalog===renderedCatalog){
+   window.PacketTrackerSimulation?.refreshPacket?.();
+   return;
+  }
+  renderedView=null;
   // Preview coordinates are never published into the authoritative client snapshot.
   const activeEdge=document.activeElement?.classList?.contains('diagram-hit')?document.activeElement.parentElement.dataset.key:null;
   const originals=[];if(preview&&logical())for(const [name,p]of Object.entries(preview.positions)){const d=state.devices[name];if(d){originals.push([d,d.x,d.y]);d.x=p.x;d.y=p.y}}
-  try{oldRender();work.classList.toggle('diagram-logical',logical());if(logical())paint()}finally{for(const [d,x,y]of originals){d.x=x;d.y=y}}
+  try{oldRender();work.classList.toggle('diagram-logical',logical());if(logical())paint();window.PacketTrackerSimulation?.refreshPacket?.()}finally{for(const [d,x,y]of originals){d.x=x;d.y=y}}
+  renderedView=key;renderedCatalog=catalog;
   if(activeEdge&&document.activeElement===document.body){const g=[...document.querySelectorAll('.diagram-edge')].find(g=>g.dataset.key===activeEdge);g?.querySelector('.diagram-hit')?.focus({preventScroll:true})}
  };
  // Anchor cables to the visible device icon, not the much larger node/label box.
@@ -53,7 +74,8 @@
   const width=iconRect.width/scale,height=iconRect.height/scale;
   // Original SVGs have transparent padding around their glyphs. Clip slightly
   // inside their image rectangle so strokes terminate on visible artwork.
-  const ix=Math.min(5,width*.10),iy=Math.min(4,height*.10);
+  const local=icon.classList.contains('pt-local-canvas-art')&&!state.device_icons?.[element.dataset.name]?.logical;
+  const ix=local?0:Math.min(5,width*.10),iy=local?0:Math.min(4,height*.10);
   return {x:device.x+left+ix,y:device.y+top+iy,w:width-2*ix,h:height-2*iy,
    dx:left+ix,dy:top+iy};
  }
@@ -77,26 +99,44 @@
   }
   return [perimeter(first,dx,dy),perimeter(second,-dx,-dy)];
  }
+ const triangle=({x,y},down=false)=>[[x,y+(down?5:-5)],[x-4.5,y+(down?-3:3)],[x+4.5,y+(down?-3:3)]].map(p=>p.join(',')).join(' ');
+ const cableAppearance=kind=>{
+  const table={'copper-straight':['#000',''],'copper-cross':['#000','7 4'],'fiber-mm':['#ed9c27',''],'fiber-sm':['#ed9c27',''],'console':['#65c8e9',''],'octal':['#65c8e9',''],'serial-dce':['#e00000',''],'serial-dte':['#e00000',''],'phone':['#111','2 4'],'coax':['#1661d5',''],'usb':['#3683b9',''],'ioe':['#62a73d',''],'auto':['#000','']};
+  return table[kind]||table.auto;
+ };
+ function cablePoints(a,b,kind){
+  if(!kind?.startsWith('serial'))return [a,b];
+  // The classic serial-cable symbol has a short lightning-shaped jog.
+  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
+  if(len<30)return [a,b];
+  const ux=dx/len,uy=dy/len,m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  return [a,{x:m.x-ux*3-uy*4,y:m.y-uy*3+ux*4},{x:m.x+ux*3+uy*4,y:m.y+uy*3-ux*4},b];
+ }
+ function shortPort(name){
+  return String(name).replace(/^fastethernet/i,'Fa').replace(/^gigabitethernet/i,'Gig').replace(/^tengigabitethernet/i,'TenGig').replace(/^ethernet/i,'Eth').replace(/^serial/i,'Se').replace(/^fa(?=\d)/i,'Fa').replace(/^gi?(?=\d)/i,'Gig').replace(/^s(?=\d)/i,'Se').replace(/^eth(?=\d)/i,'Eth');
+ }
  const pathData=points=>points.map((p,i)=>(i?'L':'M')+p.x+' '+p.y).join(' ');
  function dragCables(members){
-  if(!logical())return;if(!members){paint();return}
+  if(!logical())return;
+  renderedView=null;
+  if(!members){paint();return}
   const changed=new Set(members);
   for(const name of members){const r=renderedNodes.get(name),d=state.devices[name];if(r&&d){r.x=d.x;r.y=d.y;if(r.icon){r.icon.x=d.x+r.icon.dx;r.icon.y=d.y+r.icon.dy}}}
   for(const g of document.querySelectorAll('.diagram-edge')){
    if(!changed.has(g.dataset.a)&&!changed.has(g.dataset.b))continue;
    const ar=renderedNodes.get(renderedRepresentatives.get(g.dataset.a)||g.dataset.a),br=renderedNodes.get(renderedRepresentatives.get(g.dataset.b)||g.dataset.b);
    const original=routeCache.get(g.dataset.key);if(!ar||!br||!original)continue;
-   const [a,b]=offsetAnchors(ar,br,Number(g.dataset.offset)||0),points=original.map(p=>({...p})),last=points.length-1;
-   points[0]=a;points[last]=b;
-   if(last>1){
-    if(original[1].x===original[0].x)points[1].x=a.x;else points[1].y=a.y;
-    if(original[last-1].x===original[last].x)points[last-1].x=b.x;else points[last-1].y=b.y;
-   }
+   const [a,b]=offsetAnchors(ar,br,Number(g.dataset.offset)||0),points=cablePoints(a,b,g.dataset.cable);
    for(const path of g.querySelectorAll('path'))path.setAttribute('d',pathData(points));
-   const circles=g.querySelectorAll('circle'),texts=g.querySelectorAll('text');
+   const circles=g.querySelectorAll('.diagram-port'),texts=g.querySelectorAll('text');
    for(const [i,p] of [a,b].entries()){
     const dx=p.x-Number(circles[i].getAttribute('cx')),dy=p.y-Number(circles[i].getAttribute('cy'));
     circles[i].setAttribute('cx',p.x);circles[i].setAttribute('cy',p.y);
+    const other=i?a:b,vx=other.x-p.x,vy=other.y-p.y,d=Math.hypot(vx,vy)||1;
+    const center={x:p.x+vx/d*12,y:p.y+vy/d*12};
+    const marker=g.querySelector('.diagram-signal[data-end="'+i+'"]');
+    if(marker?.tagName==='polygon')marker.setAttribute('points',triangle(center,marker.dataset.signal==='red'));
+    else if(marker){marker.setAttribute('cx',center.x);marker.setAttribute('cy',center.y)}
     texts[i].setAttribute('x',Number(texts[i].getAttribute('x'))+dx);texts[i].setAttribute('y',Number(texts[i].getAttribute('y'))+dy);
    }
   }
@@ -123,7 +163,7 @@
    Object.assign(frame.style,{left:x+'px',top:y+'px',width:(Math.max(...members.map(r=>r.x+r.w))-x+12)+'px',height:(Math.max(...members.map(r=>r.y+r.h))-y+12)+'px'});
    const collapse=button(name+' ▾',safely(()=>mutate({action:'diagram_collapse',name,collapsed:true})));collapse.title='Collapse '+name;frame.append(collapse);document.getElementById('nodes').prepend(frame);
   }
-  work.classList.toggle('pt-signals-compact',zoom<.75);
+  work.classList.remove('pt-signals-compact');
   const wires=document.getElementById('wires');wires.replaceChildren();const occupied=[...nodes.values()];
   const nodeIds=new Map([...nodes.keys()].map((name,i)=>[name,i])),pairs=new Map(),lanes=new Map();
   for(const l of state.links){
@@ -133,18 +173,14 @@
    if(!pairs.has(pair))pairs.set(pair,[]);pairs.get(pair).push({link:l,sign:ai<bi?1:-1});
   }
   for(const entries of pairs.values())entries.forEach((entry,i)=>lanes.set(entry.link,prefs.routing?(i-(entries.length-1)/2)*14*entry.sign:0));
-  const geometry=JSON.stringify([prefs.routing,[...nodes].map(([n,r])=>[String(n),r.x,r.y,r.w,r.h,r.icon?.dx,r.icon?.dy,r.icon?.w,r.icon?.h]),state.links.map(l=>[l.a_device,l.a_if,l.b_device,l.b_if])]);
+  const geometry=JSON.stringify([prefs.routing,[...nodes].map(([n,r])=>[String(n),r.x,r.y,r.w,r.h,r.icon?.dx,r.icon?.dy,r.icon?.w,r.icon?.h]),state.links.map(l=>[l.a_device,l.a_if,l.b_device,l.b_if,l.cable])]);
   if(geometry!==geometryKey){routeCache.clear();geometryKey=geometry}
   for(const l of state.links){const an=representative.get(l.a_device)||l.a_device,bn=representative.get(l.b_device)||l.b_device;if(an===bn||!nodes.has(an)||!nodes.has(bn))continue;
    const ar=nodes.get(an),br=nodes.get(bn),offset=lanes.get(l)||0,[a,b]=offsetAnchors(ar,br,offset);
    const key=JSON.stringify([l.a_device,l.a_if,l.b_device,l.b_if]);
-   let points=routeCache.get(key);if(!points){points=[a,b];routeCache.set(key,points)};
-   const g=svg('g',{'class':'diagram-edge','data-a':l.a_device,'data-b':l.b_device,'data-key':key,'data-offset':offset});
-   const fiber=l.cable?.startsWith('fiber');
-   const serial=l.cable?.startsWith('serial');
-   const consoleCable=l.cable==='console'||l.cable==='octal';
-   const lineColor=!l.up?'#c74444':fiber?'#18819d':consoleCable?'#4d5867':'#243e51';
-   const dash=l.cable?.includes('cross')?'6 5':serial?'5 3':consoleCable?'3 4':'';
+   let points=routeCache.get(key);if(!points){points=cablePoints(a,b,l.cable);routeCache.set(key,points)};
+   const g=svg('g',{'class':'diagram-edge','data-a':l.a_device,'data-b':l.b_device,'data-key':key,'data-offset':offset,'data-cable':l.cable||'auto'});
+   const [lineColor,dash]=cableAppearance(l.cable);
    const path=svg('path',{d:pathData(points),fill:'none',stroke:lineColor,
     'stroke-width':2,'stroke-dasharray':dash,'class':'diagram-cable'});
    g.append(path);
@@ -153,26 +189,14 @@
    for(const [i,p]of [a,b].entries()){
     const light=l.lights?.[i];
     const signal=light?.color||(l.up?'green':'red');
-    const color=({green:'#279550',red:'#cf3e43',amber:'#d99524',black:'#263746'})[signal]||'#999';
+    const color=({green:'#62c538',red:'#e32626',amber:'#f6a021',black:'#111'})[signal]||'#999';
     const other=i?a:b;
     const vx=other.x-p.x,vy=other.y-p.y;
     const distance=Math.hypot(vx,vy)||1,ux=vx/distance,uy=vy/distance;
     const center={x:p.x+ux*12,y:p.y+uy*12};
-    const perpendicular={x:-uy,y:ux};
-    let marker;
-    if(signal==='black'){
-     marker=svg('circle',{'class':'diagram-signal',cx:center.x,cy:center.y,r:4,fill:color});
-    }else if(signal==='amber'){
-     const points=[[ux*4,uy*4],[perpendicular.x*4,perpendicular.y*4],
-      [-ux*4,-uy*4],[-perpendicular.x*4,-perpendicular.y*4]]
-      .map(([x,y])=>(center.x+x)+','+(center.y+y)).join(' ');
-     marker=svg('polygon',{'class':'diagram-signal',points,fill:color});
-    }else{
-     const points=[[ux*5,uy*5],[-ux*4+perpendicular.x*4,-uy*4+perpendicular.y*4],
-      [-ux*4-perpendicular.x*4,-uy*4-perpendicular.y*4]]
-      .map(([x,y])=>(center.x+x)+','+(center.y+y)).join(' ');
-     marker=svg('polygon',{'class':'diagram-signal',points,fill:color});
-    }
+    const marker=signal==='green'||signal==='red'
+      ?svg('polygon',{'class':'diagram-signal',points:triangle(center,signal==='red'),fill:color,'data-end':i,'data-signal':signal})
+      :svg('circle',{'class':'diagram-signal',cx:center.x,cy:center.y,r:3.6,fill:color,'data-end':i,'data-signal':signal});
     const tooltip=svg('title');
     tooltip.textContent=(i?l.b_device+':'+l.b_if:l.a_device+':'+l.a_if)+' — '+
       ({green:'Link up / forwarding',amber:'STP blocking / discarding',
@@ -182,7 +206,7 @@
       fill:({green:'#239358',red:'#c93d43',amber:'#e3a523',black:'#222'})[light?.color]||(l.up?'#239358':'#c93d43'),
       stroke:'#fff','stroke-width':.8}));
     const text=svg('text',{'class':'wire-label diagram-label','data-a':l.a_device,'data-b':l.b_device});
-    text.textContent=i?l.b_if:l.a_if;
+    text.textContent=shortPort(i?l.b_if:l.a_if);
     const width=text.textContent.length*6+8,height=14;
     let placed=false;
     for(const distance of [22,36,54]){if(placed)break;

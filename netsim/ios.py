@@ -355,6 +355,10 @@ class IOSSession:
 
     def _show(self, low: str) -> str:
         d = self.lab._device(self.device)
+        if low == "show runtime":
+            from json import dumps
+            from .runtime import view
+            return dumps(view(self.lab, self.device, accounts=False), indent=2)
         if low in {"show ip interface brief", "sh ip int br", "show ip int brief"}:
             out=["Interface              IP-Address      Status  Protocol"]
             for i in d.interfaces.values():

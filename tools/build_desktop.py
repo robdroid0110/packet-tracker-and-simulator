@@ -14,6 +14,8 @@ def main():
    '--distpath',str(args.dist.resolve()),'--workpath',str(temp/'work'),'--specpath',str(temp),
    '--paths',str(ROOT),'--collect-submodules','netsim','--add-data',str(web)+':web',
    '--add-data',str(ROOT/'netsim'/'data')+':netsim/data']
+  if sys.platform=='linux':
+   command+=['--add-data',str(ROOT/'netsim'/'isolated_http_worker.py')+':netsim']
   if importlib.util.find_spec('lxml') is None:
    raise SystemExit('Desktop builds supporting malformed .pka activities require lxml. Install lxml in the build environment first.')
   command+=['--collect-submodules','lxml']

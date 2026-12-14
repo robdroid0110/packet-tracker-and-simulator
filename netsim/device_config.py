@@ -7,7 +7,7 @@ from __future__ import annotations
 from copy import deepcopy
 from ipaddress import IPv4Interface,IPv4Address,IPv4Network
 import json,re,uuid
-from .model import LabError,Interface,Route
+from .model import LabError,Interface,Route,NetworkLab
 
 
 def settings(d):
@@ -18,7 +18,7 @@ def settings(d):
 
 def snapshot(lab,d):
  raw=lab._device_to_dict(d)
- for k in ('name','kind','model','x','y','powered','modules','arp_table','mac_table','nat_sessions'):raw.pop(k,None)
+ for k in ('name','kind','model','x','y','powered','modules','arp_table','mac_table','nat_sessions','runtime'):raw.pop(k,None)
  config=settings(d);config.pop('startup',None);config['startup_managed']=True;raw['config']=config
  return raw
 
@@ -31,7 +31,7 @@ def restore(lab,d,raw):
        'config':{'startup_managed':True,'startup':None}}
  base=lab.to_dict();device=base['devices'][d.name];old=deepcopy(device['interfaces'])
  for key,value in raw.items():
-  if key!='interfaces':device[key]=deepcopy(value)
+  if key not in ('interfaces','runtime'):device[key]=deepcopy(value)
  # Startup snapshots made before area-aware OSPF must use legacy defaults,
  # rather than inheriting OSPF fields from the current running configuration.
  if 'ospf_enabled' in raw:
@@ -47,8 +47,12 @@ def restore(lab,d,raw):
  device['arp_table']={};device['mac_table']={};device['nat_sessions']={}
  from .workspace_tools import read_lab
  candidate=read_lab(base);lab.devices[d.name]=candidate.devices[d.name]
+ from .runtime import reconcile_listeners
+ reconcile_listeners(lab,lab.devices[d.name])
 
 def boot(lab,name):
+ from .runtime import close_endpoint
+ close_endpoint(lab,name,'endpoint_restarted')
  d=lab._device(name);c=settings(d)
  if c['startup_managed']:restore(lab,d,c['startup']);d=lab._device(name);c=settings(d)
  image=c['files'].get(c['boot_image'])
@@ -79,6 +83,40 @@ def validate_saved(raw):
  for asn,networks in raw.get('eigrp',{}).items():
   if not str(asn).isdigit() or not 1<=int(asn)<=65535 or not isinstance(networks,list):raise LabError('invalid saved EIGRP process')
   for network in networks:IPv4Network(network,strict=False)
+ routes=raw.get('http_file_routes',{})
+ if not isinstance(routes,dict) or len(routes)>100:
+  raise LabError('invalid HTTP file routes')
+ for path,file in routes.items():
+  NetworkLab._validate_http_path(path)
+  if not isinstance(file,str) or not 1<=len(file)<=80 or '/' in file or chr(92) in file:
+   raise LabError('invalid published HTTP filename')
+ log=raw.get('http_access_log',[])
+ if not isinstance(log,list) or len(log)>64:
+  raise LabError('invalid HTTP access log')
+ for entry in log:
+  if (not isinstance(entry,dict)
+      or not isinstance(entry.get('client'),str)
+      or entry.get('method')!='GET'
+      or not isinstance(entry.get('path'),str) or len(entry['path'])>512
+      or type(entry.get('status')) is not int or entry['status'] not in (200,404)
+      or type(entry.get('packet_sequence')) is not int or entry['packet_sequence']<1):
+   raise LabError('invalid HTTP access log entry')
+ dns_log=raw.get('dns_query_log',[])
+ if not isinstance(dns_log,list) or len(dns_log)>64:
+  raise LabError('invalid DNS query log')
+ for entry in dns_log:
+  if (not isinstance(entry,dict) or not isinstance(entry.get('client'),str)
+      or not isinstance(entry.get('name'),str) or not 1<=len(entry['name'])<=253
+      or entry.get('outcome') not in ('cached','answer','alias','referral','nxdomain')
+      or type(entry.get('packet_sequence')) is not int or entry['packet_sequence']<1):
+   raise LabError('invalid DNS query log entry')
+ from .authentication import validate_log
+ validate_log(raw.get('authentication_log',[]))
+ if 'app_packages' in raw:
+  from .runtime import PACKAGES
+  packages=raw['app_packages']
+  if not isinstance(packages,dict) or any(key not in PACKAGES or type(value) is not bool for key,value in packages.items()):
+   raise LabError('invalid saved application inventory')
  if raw.get('startup') is not None and not isinstance(raw['startup'],dict):raise LabError('invalid startup configuration')
  if 'startup_managed' in raw and not isinstance(raw['startup_managed'],bool):raise LabError('invalid startup lifecycle flag')
  if raw.get('boot_state','running') not in ('running','rommon'):raise LabError('invalid boot state')
@@ -87,6 +125,9 @@ def validate_saved(raw):
 def _apply(lab,body):
  from .simulation import label,integer
  if not isinstance(body,dict):raise LabError('expected JSON object')
+ from .runtime import RUNTIME_ACTIONS, action as runtime_action
+ if isinstance(body.get('action'),str) and body['action'] in RUNTIME_ACTIONS:
+  return runtime_action(lab,body)
  name=body.get('device');d=lab._device(name);c=settings(d);action=body.get('action')
  if action=='global':
   if 'ipv6_routing' in body:
@@ -189,7 +230,7 @@ def _apply(lab,body):
 def action(lab,body):
  candidate=deepcopy(lab)
  from .simulation import CLIENT_ACTIONS,enqueue_task
- if candidate.simulation["mode"]=="simulation" and isinstance(body,dict) and body.get("action") in CLIENT_ACTIONS and (body.get('action')!='host_command' or str(body.get('command','')).split(' ')[0].lower() in ('ping','tracert','traceroute','nslookup','ftp','ssh','telnet','snmpget','snmpgetbulk','snmpset')):
+ if candidate.simulation["mode"]=="simulation" and isinstance(body,dict) and body.get("action") in CLIENT_ACTIONS and (body.get('action')!='host_command' or (str(body.get('command','')).strip().split(maxsplit=1) or [''])[0].lower() in ('ping','tracert','traceroute','nslookup','ftp','ssh','telnet','snmpget','snmpgetbulk','snmpset','curl')):
   result={"queued":enqueue_task(candidate,"device-config",body)}
  else:result=_apply(candidate,body)
  for d in candidate.devices.values():validate_saved(d.config)
@@ -239,8 +280,9 @@ def view(lab,name):
 def schema():
  from .hardware import schema as hardware_schema
  from .device_services import schema as services_schema
+ from .runtime import schema as runtime_schema
  return {'version':1,'read':'GET /api/device-config?device=R1','write':'POST /api/device-config/action',
- 'hardware':hardware_schema(),'services':services_schema(),
+ 'hardware':hardware_schema(),'services':services_schema(),'runtime':runtime_schema(),
  'actions':{'global':['hostname','display_name','enable_secret','ipv6_routing'],'ipv6_dhcp':['interface'],'dhcpv6_pool':['name','prefix','gateway','dns_server','enabled','delete'],'ipv6_autoconfigure':['interface'],'ipv6_route':['network','next_hop','interface','delete'],
  'interface':['interface','ip','ipv6','ipv6_link_local','ipv6_dns_server','ipv6_gateway','gateway','dns_server','speed','duplex','clock_rate','auto_mdix','mac','mtu','tx_ring_limit','admin_up'],
  'module':['slot','module'],'power':['enabled'],'save_startup':[],'erase_startup':[],

@@ -1,0 +1,4092 @@
+{
+  "base_commit": "b9898075789b2a4a2290d47920fe29495ca28470",
+  "source_scope": "Integrated working tree with prior local edits, compared on one Linux host and the same generated fixture bytes",
+  "python": "3.14.10",
+  "linux_platform": "Linux-7.3.7-arch1-1-x86_64-with-glibc2.44",
+  "chromium_version": "Chromium 158.0.8127.107 Arch Linux",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "qt_version": "6.12.1",
+  "engine_fixture_sha256": {
+    "50": "6d5ee2010af015477b88c2516094aeeaec99d5d3a7eccabff43919a50b836beb",
+    "100": "c296b184d15f03f3d06731da2acf052e7afa46b0b199b4e50f673d34ad860a1c",
+    "200": "0bb1a627c442c20f71a79a564d5691da94a2e314990dd6e9f35511d78d7ae041",
+    "500": "f3284286edc879480f6942af35300c5dced50eda2588663881f49d51a371452a",
+    "1000": "4bda09fbc06275b89bbf827b626795f637087abab45d9f13fa961de638a678d4"
+  },
+  "ui_fixture_sha256": {
+    "50": "acb9ce81cee2f11612ad01ca062f829456f9d4a5f613d6b012aa88c2bf7ac459",
+    "100": "2ea83fe3f5d54c1fd7fa7918758e7323963f12a751ed76de1aafa82658ea209e",
+    "200": "9192d736732f00720ff4bf3cf6bb11f82bc82db2543b56cac5d064c43a9c4075",
+    "500": "9572225ebf3fda4acc8d54fa3ba26eeea46ef3c2877aff9b6dc111d22074740c",
+    "1000": "f463e908eb21dda1f19eaf94ca085e3b6add0bb3af829dffba308d6ef45e005b"
+  },
+  "fixed_model_baseline": [
+    {
+      "devices": 50,
+      "links": 50,
+      "file_bytes": 326753,
+      "construct": {
+        "ms": 60.52,
+        "cpu_ms": 59.31
+      },
+      "save": {
+        "ms": 10.9,
+        "cpu_ms": 10.07
+      },
+      "load": {
+        "ms": 7.9,
+        "cpu_ms": 7.04
+      },
+      "http": [
+        {
+          "ms": 8.02,
+          "cpu_ms": 7.91
+        },
+        {
+          "ms": 7.48,
+          "cpu_ms": 7.47
+        },
+        {
+          "ms": 7.5,
+          "cpu_ms": 7.48
+        }
+      ],
+      "http_median_ms": 7.5,
+      "workload": {
+        "ms": 122.02,
+        "cpu_ms": 121.71,
+        "sim_seconds": 30,
+        "operations": 24,
+        "packet_events": 184
+      },
+      "process_peak_rss_mib": 30.49
+    },
+    {
+      "devices": 100,
+      "links": 100,
+      "file_bytes": 513421,
+      "construct": {
+        "ms": 67.07,
+        "cpu_ms": 66.0
+      },
+      "save": {
+        "ms": 20.06,
+        "cpu_ms": 18.54
+      },
+      "load": {
+        "ms": 10.53,
+        "cpu_ms": 9.75
+      },
+      "http": [
+        {
+          "ms": 16.58,
+          "cpu_ms": 16.44
+        },
+        {
+          "ms": 16.03,
+          "cpu_ms": 15.98
+        },
+        {
+          "ms": 15.8,
+          "cpu_ms": 15.76
+        }
+      ],
+      "http_median_ms": 16.03,
+      "workload": {
+        "ms": 127.05,
+        "cpu_ms": 126.6,
+        "sim_seconds": 30,
+        "operations": 24,
+        "packet_events": 184
+      },
+      "process_peak_rss_mib": 30.67
+    },
+    {
+      "devices": 200,
+      "links": 200,
+      "file_bytes": 894067,
+      "construct": {
+        "ms": 83.82,
+        "cpu_ms": 82.41
+      },
+      "save": {
+        "ms": 58.89,
+        "cpu_ms": 39.31
+      },
+      "load": {
+        "ms": 18.18,
+        "cpu_ms": 17.32
+      },
+      "http": [
+        {
+          "ms": 30.57,
+          "cpu_ms": 30.44
+        },
+        {
+          "ms": 30.0,
+          "cpu_ms": 29.94
+        },
+        {
+          "ms": 30.11,
+          "cpu_ms": 30.05
+        }
+      ],
+      "http_median_ms": 30.11,
+      "workload": {
+        "ms": 129.47,
+        "cpu_ms": 129.11,
+        "sim_seconds": 30,
+        "operations": 24,
+        "packet_events": 184
+      },
+      "process_peak_rss_mib": 32.12
+    },
+    {
+      "devices": 500,
+      "links": 500,
+      "file_bytes": 2053492,
+      "construct": {
+        "ms": 168.1,
+        "cpu_ms": 166.66
+      },
+      "save": {
+        "ms": 149.34,
+        "cpu_ms": 142.88
+      },
+      "load": {
+        "ms": 39.16,
+        "cpu_ms": 38.05
+      },
+      "http": [
+        {
+          "ms": 72.83,
+          "cpu_ms": 72.62
+        },
+        {
+          "ms": 72.85,
+          "cpu_ms": 72.7
+        },
+        {
+          "ms": 72.23,
+          "cpu_ms": 72.1
+        }
+      ],
+      "http_median_ms": 72.83,
+      "workload": {
+        "ms": 143.75,
+        "cpu_ms": 143.39,
+        "sim_seconds": 30,
+        "operations": 24,
+        "packet_events": 184
+      },
+      "process_peak_rss_mib": 38.91
+    },
+    {
+      "devices": 1000,
+      "links": 1000,
+      "file_bytes": 3963605,
+      "construct": {
+        "ms": 473.53,
+        "cpu_ms": 471.29
+      },
+      "save": {
+        "ms": 451.64,
+        "cpu_ms": 443.14
+      },
+      "load": {
+        "ms": 86.12,
+        "cpu_ms": 85.03
+      },
+      "http": [
+        {
+          "ms": 145.9,
+          "cpu_ms": 145.49
+        },
+        {
+          "ms": 146.7,
+          "cpu_ms": 146.38
+        },
+        {
+          "ms": 143.64,
+          "cpu_ms": 143.35
+        }
+      ],
+      "http_median_ms": 145.9,
+      "workload": {
+        "ms": 176.24,
+        "cpu_ms": 175.78,
+        "sim_seconds": 30,
+        "operations": 24,
+        "packet_events": 184
+      },
+      "process_peak_rss_mib": 48.97
+    }
+  ],
+  "active_model_before": [
+    {
+      "devices": 50,
+      "links": 50,
+      "eligible_clients": 3,
+      "active_clients": 1,
+      "client_percent": 25,
+      "load": {
+        "ms": 9.86,
+        "cpu_ms": 8.64
+      },
+      "jobs": {
+        "http": 1
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 8.88,
+          "cpu_ms": 8.56,
+          "operations": 1,
+          "packet_events": 10
+        },
+        {
+          "ms": 7.55,
+          "cpu_ms": 7.53,
+          "operations": 1,
+          "packet_events": 10
+        }
+      ],
+      "successful_operations": 2,
+      "observations_retained": 2,
+      "packet_events_retained": 20,
+      "process_peak_rss_mib": 29.76
+    },
+    {
+      "devices": 50,
+      "links": 50,
+      "eligible_clients": 3,
+      "active_clients": 3,
+      "client_percent": 100,
+      "load": {
+        "ms": 9.94,
+        "cpu_ms": 8.73
+      },
+      "jobs": {
+        "http": 1,
+        "dns": 2
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 16.65,
+          "cpu_ms": 16.37,
+          "operations": 3,
+          "packet_events": 18
+        },
+        {
+          "ms": 15.45,
+          "cpu_ms": 15.41,
+          "operations": 3,
+          "packet_events": 18
+        }
+      ],
+      "successful_operations": 6,
+      "observations_retained": 6,
+      "packet_events_retained": 36,
+      "process_peak_rss_mib": 29.96
+    },
+    {
+      "devices": 100,
+      "links": 100,
+      "eligible_clients": 49,
+      "active_clients": 13,
+      "client_percent": 25,
+      "load": {
+        "ms": 12.56,
+        "cpu_ms": 11.36
+      },
+      "jobs": {
+        "http": 4,
+        "dns": 9
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 123.93,
+          "cpu_ms": 122.54,
+          "operations": 13,
+          "packet_events": 76
+        },
+        {
+          "ms": 122.28,
+          "cpu_ms": 121.97,
+          "operations": 13,
+          "packet_events": 76
+        }
+      ],
+      "successful_operations": 26,
+      "observations_retained": 26,
+      "packet_events_retained": 152,
+      "process_peak_rss_mib": 30.85
+    },
+    {
+      "devices": 100,
+      "links": 100,
+      "eligible_clients": 49,
+      "active_clients": 49,
+      "client_percent": 100,
+      "load": {
+        "ms": 12.59,
+        "cpu_ms": 11.44
+      },
+      "jobs": {
+        "http": 13,
+        "dns": 36
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 447.85,
+          "cpu_ms": 446.63,
+          "operations": 49,
+          "packet_events": 274
+        },
+        {
+          "ms": 452.6,
+          "cpu_ms": 451.49,
+          "operations": 49,
+          "packet_events": 274
+        }
+      ],
+      "successful_operations": 98,
+      "observations_retained": 98,
+      "packet_events_retained": 548,
+      "process_peak_rss_mib": 31.41
+    },
+    {
+      "devices": 200,
+      "links": 200,
+      "eligible_clients": 140,
+      "active_clients": 35,
+      "client_percent": 25,
+      "load": {
+        "ms": 18.74,
+        "cpu_ms": 17.45
+      },
+      "jobs": {
+        "http": 9,
+        "dns": 26
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 563.96,
+          "cpu_ms": 562.23,
+          "operations": 35,
+          "packet_events": 194
+        },
+        {
+          "ms": 565.55,
+          "cpu_ms": 564.17,
+          "operations": 35,
+          "packet_events": 194
+        }
+      ],
+      "successful_operations": 70,
+      "observations_retained": 70,
+      "packet_events_retained": 388,
+      "process_peak_rss_mib": 31.74
+    },
+    {
+      "devices": 200,
+      "links": 200,
+      "eligible_clients": 140,
+      "active_clients": 140,
+      "client_percent": 100,
+      "load": {
+        "ms": 18.96,
+        "cpu_ms": 17.51
+      },
+      "jobs": {
+        "http": 35,
+        "dns": 105
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 2304.89,
+          "cpu_ms": 2299.18,
+          "operations": 140,
+          "packet_events": 770
+        },
+        {
+          "ms": 2308.72,
+          "cpu_ms": 2302.99,
+          "operations": 140,
+          "packet_events": 770
+        }
+      ],
+      "successful_operations": 280,
+      "observations_retained": 280,
+      "packet_events_retained": 1540,
+      "process_peak_rss_mib": 33.43
+    },
+    {
+      "devices": 500,
+      "links": 500,
+      "eligible_clients": 412,
+      "active_clients": 103,
+      "client_percent": 25,
+      "load": {
+        "ms": 43.43,
+        "cpu_ms": 41.78
+      },
+      "jobs": {
+        "http": 26,
+        "dns": 77
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 3760.91,
+          "cpu_ms": 3752.62,
+          "operations": 103,
+          "packet_events": 568
+        },
+        {
+          "ms": 3772.71,
+          "cpu_ms": 3764.24,
+          "operations": 103,
+          "packet_events": 568
+        }
+      ],
+      "successful_operations": 206,
+      "observations_retained": 206,
+      "packet_events_retained": 1136,
+      "process_peak_rss_mib": 36.77
+    },
+    {
+      "devices": 500,
+      "links": 500,
+      "eligible_clients": 412,
+      "active_clients": 412,
+      "client_percent": 100,
+      "load": {
+        "ms": 43.48,
+        "cpu_ms": 41.74
+      },
+      "jobs": {
+        "http": 103,
+        "dns": 309
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 15002.85,
+          "cpu_ms": 14966.18,
+          "operations": 412,
+          "packet_events": 2266
+        },
+        {
+          "ms": 15064.27,
+          "cpu_ms": 15030.27,
+          "operations": 412,
+          "packet_events": 2266
+        }
+      ],
+      "successful_operations": 824,
+      "observations_retained": 512,
+      "packet_events_retained": 2000,
+      "process_peak_rss_mib": 38.16
+    },
+    {
+      "devices": 1000,
+      "links": 1000,
+      "eligible_clients": 867,
+      "active_clients": 217,
+      "client_percent": 25,
+      "load": {
+        "ms": 92.11,
+        "cpu_ms": 90.55
+      },
+      "jobs": {
+        "http": 55,
+        "dns": 162
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 15291.01,
+          "cpu_ms": 15256.35,
+          "operations": 217,
+          "packet_events": 1198
+        },
+        {
+          "ms": 15375.81,
+          "cpu_ms": 15339.53,
+          "operations": 217,
+          "packet_events": 1198
+        }
+      ],
+      "successful_operations": 434,
+      "observations_retained": 434,
+      "packet_events_retained": 2000,
+      "process_peak_rss_mib": 44.48
+    },
+    {
+      "devices": 1000,
+      "links": 1000,
+      "eligible_clients": 867,
+      "active_clients": 867,
+      "client_percent": 100,
+      "load": {
+        "ms": 93.73,
+        "cpu_ms": 91.38
+      },
+      "jobs": {
+        "http": 217,
+        "dns": 650
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 61609.66,
+          "cpu_ms": 61462.98,
+          "operations": 867,
+          "packet_events": 4770
+        },
+        {
+          "ms": 61675.33,
+          "cpu_ms": 61531.01,
+          "operations": 867,
+          "packet_events": 4770
+        }
+      ],
+      "successful_operations": 1734,
+      "observations_retained": 512,
+      "packet_events_retained": 2000,
+      "process_peak_rss_mib": 45.56
+    }
+  ],
+  "active_model_after_forwarding": [
+    {
+      "devices": 50,
+      "links": 50,
+      "eligible_clients": 3,
+      "active_clients": 1,
+      "client_percent": 25,
+      "load": {
+        "ms": 10.21,
+        "cpu_ms": 8.83
+      },
+      "jobs": {
+        "http": 1
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 5.04,
+          "cpu_ms": 4.64,
+          "operations": 1,
+          "packet_events": 10
+        },
+        {
+          "ms": 3.4,
+          "cpu_ms": 3.39,
+          "operations": 1,
+          "packet_events": 10
+        }
+      ],
+      "successful_operations": 2,
+      "observations_retained": 2,
+      "packet_events_retained": 20,
+      "process_peak_rss_mib": 33.93
+    },
+    {
+      "devices": 50,
+      "links": 50,
+      "eligible_clients": 3,
+      "active_clients": 3,
+      "client_percent": 100,
+      "load": {
+        "ms": 9.59,
+        "cpu_ms": 8.26
+      },
+      "jobs": {
+        "http": 1,
+        "dns": 2
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 6.91,
+          "cpu_ms": 6.64,
+          "operations": 3,
+          "packet_events": 18
+        },
+        {
+          "ms": 5.66,
+          "cpu_ms": 5.65,
+          "operations": 3,
+          "packet_events": 18
+        }
+      ],
+      "successful_operations": 6,
+      "observations_retained": 6,
+      "packet_events_retained": 36,
+      "process_peak_rss_mib": 34.15
+    },
+    {
+      "devices": 100,
+      "links": 100,
+      "eligible_clients": 49,
+      "active_clients": 13,
+      "client_percent": 25,
+      "load": {
+        "ms": 12.39,
+        "cpu_ms": 11.07
+      },
+      "jobs": {
+        "http": 4,
+        "dns": 9
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 34.79,
+          "cpu_ms": 34.42,
+          "operations": 13,
+          "packet_events": 76
+        },
+        {
+          "ms": 33.72,
+          "cpu_ms": 33.63,
+          "operations": 13,
+          "packet_events": 76
+        }
+      ],
+      "successful_operations": 26,
+      "observations_retained": 26,
+      "packet_events_retained": 152,
+      "process_peak_rss_mib": 34.34
+    },
+    {
+      "devices": 100,
+      "links": 100,
+      "eligible_clients": 49,
+      "active_clients": 49,
+      "client_percent": 100,
+      "load": {
+        "ms": 12.12,
+        "cpu_ms": 10.92
+      },
+      "jobs": {
+        "http": 13,
+        "dns": 36
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 119.75,
+          "cpu_ms": 119.15,
+          "operations": 49,
+          "packet_events": 274
+        },
+        {
+          "ms": 121.82,
+          "cpu_ms": 121.51,
+          "operations": 49,
+          "packet_events": 274
+        }
+      ],
+      "successful_operations": 98,
+      "observations_retained": 98,
+      "packet_events_retained": 548,
+      "process_peak_rss_mib": 35.16
+    },
+    {
+      "devices": 200,
+      "links": 200,
+      "eligible_clients": 140,
+      "active_clients": 35,
+      "client_percent": 25,
+      "load": {
+        "ms": 18.31,
+        "cpu_ms": 16.98
+      },
+      "jobs": {
+        "http": 9,
+        "dns": 26
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 144.96,
+          "cpu_ms": 144.32,
+          "operations": 35,
+          "packet_events": 194
+        },
+        {
+          "ms": 145.26,
+          "cpu_ms": 144.92,
+          "operations": 35,
+          "packet_events": 194
+        }
+      ],
+      "successful_operations": 70,
+      "observations_retained": 70,
+      "packet_events_retained": 388,
+      "process_peak_rss_mib": 35.51
+    },
+    {
+      "devices": 200,
+      "links": 200,
+      "eligible_clients": 140,
+      "active_clients": 140,
+      "client_percent": 100,
+      "load": {
+        "ms": 18.29,
+        "cpu_ms": 16.93
+      },
+      "jobs": {
+        "http": 35,
+        "dns": 105
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 581.83,
+          "cpu_ms": 580.1,
+          "operations": 140,
+          "packet_events": 770
+        },
+        {
+          "ms": 583.03,
+          "cpu_ms": 581.52,
+          "operations": 140,
+          "packet_events": 770
+        }
+      ],
+      "successful_operations": 280,
+      "observations_retained": 280,
+      "packet_events_retained": 1540,
+      "process_peak_rss_mib": 37.67
+    },
+    {
+      "devices": 500,
+      "links": 500,
+      "eligible_clients": 412,
+      "active_clients": 103,
+      "client_percent": 25,
+      "load": {
+        "ms": 39.98,
+        "cpu_ms": 38.45
+      },
+      "jobs": {
+        "http": 26,
+        "dns": 77
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 865.0,
+          "cpu_ms": 862.63,
+          "operations": 103,
+          "packet_events": 568
+        },
+        {
+          "ms": 865.49,
+          "cpu_ms": 863.55,
+          "operations": 103,
+          "packet_events": 568
+        }
+      ],
+      "successful_operations": 206,
+      "observations_retained": 206,
+      "packet_events_retained": 1136,
+      "process_peak_rss_mib": 38.24
+    },
+    {
+      "devices": 500,
+      "links": 500,
+      "eligible_clients": 412,
+      "active_clients": 412,
+      "client_percent": 100,
+      "load": {
+        "ms": 40.95,
+        "cpu_ms": 39.3
+      },
+      "jobs": {
+        "http": 103,
+        "dns": 309
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 3453.25,
+          "cpu_ms": 3444.62,
+          "operations": 412,
+          "packet_events": 2266
+        },
+        {
+          "ms": 3486.21,
+          "cpu_ms": 3478.13,
+          "operations": 412,
+          "packet_events": 2266
+        }
+      ],
+      "successful_operations": 824,
+      "observations_retained": 512,
+      "packet_events_retained": 2000,
+      "process_peak_rss_mib": 41.02
+    },
+    {
+      "devices": 1000,
+      "links": 1000,
+      "eligible_clients": 867,
+      "active_clients": 217,
+      "client_percent": 25,
+      "load": {
+        "ms": 91.0,
+        "cpu_ms": 89.25
+      },
+      "jobs": {
+        "http": 55,
+        "dns": 162
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 3197.85,
+          "cpu_ms": 3189.58,
+          "operations": 217,
+          "packet_events": 1198
+        },
+        {
+          "ms": 3232.58,
+          "cpu_ms": 3224.96,
+          "operations": 217,
+          "packet_events": 1198
+        }
+      ],
+      "successful_operations": 434,
+      "observations_retained": 434,
+      "packet_events_retained": 2000,
+      "process_peak_rss_mib": 45.34
+    },
+    {
+      "devices": 1000,
+      "links": 1000,
+      "eligible_clients": 867,
+      "active_clients": 867,
+      "client_percent": 100,
+      "load": {
+        "ms": 91.74,
+        "cpu_ms": 89.98
+      },
+      "jobs": {
+        "http": 217,
+        "dns": 650
+      },
+      "round_seconds": 60,
+      "samples": [
+        {
+          "ms": 12833.79,
+          "cpu_ms": 12803.29,
+          "operations": 867,
+          "packet_events": 4770
+        },
+        {
+          "ms": 12971.05,
+          "cpu_ms": 12939.09,
+          "operations": 867,
+          "packet_events": 4770
+        }
+      ],
+      "successful_operations": 1734,
+      "observations_retained": 512,
+      "packet_events_retained": 2000,
+      "process_peak_rss_mib": 47.27
+    }
+  ],
+  "chromium_before": [
+    {
+      "devices": 50,
+      "canvas_ready_ms": 272.13,
+      "telemetry": [
+        {
+          "response_and_render_ms": 68.7,
+          "until_two_frames_ms": 84.5,
+          "topology_and_layout_ms": 13.7,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 54.4,
+          "until_two_frames_ms": 67.6,
+          "topology_and_layout_ms": 13,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 50.4,
+          "until_two_frames_ms": 63.6,
+          "topology_and_layout_ms": 14.5,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 62.3,
+          "until_two_frames_ms": 79.6,
+          "topology_and_layout_ms": 13.1,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 49,
+          "until_two_frames_ms": 64.7,
+          "topology_and_layout_ms": 13.3,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 43.3,
+          "until_two_frames_ms": 55.9,
+          "topology_and_layout_ms": 24.7,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 46,
+          "until_two_frames_ms": 59.5,
+          "topology_and_layout_ms": 28.8,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 48.6,
+          "until_two_frames_ms": 60.3,
+          "topology_and_layout_ms": 21.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 43.4,
+          "until_two_frames_ms": 56.7,
+          "topology_and_layout_ms": 23,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 37.7,
+          "until_two_frames_ms": 49.7,
+          "topology_and_layout_ms": 21.3,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 57.7,
+          "until_two_frames_ms": 68.6,
+          "topology_and_layout_ms": 23.8,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 52.9,
+          "until_two_frames_ms": 63.7,
+          "topology_and_layout_ms": 21.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 52,
+          "until_two_frames_ms": 62.7,
+          "topology_and_layout_ms": 21.0,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 59.5,
+          "until_two_frames_ms": 70.4,
+          "topology_and_layout_ms": 21.1,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 61.9,
+          "until_two_frames_ms": 73.6,
+          "topology_and_layout_ms": 21.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 152.99,
+        "commit_and_render_ms": 249.76
+      },
+      "workload_seconds": 1.28,
+      "browser": {
+        "cpu_seconds": 2.72,
+        "rss_mib": 997.81,
+        "pss_mib": 494.67,
+        "pss_processes": 9,
+        "processes": 9,
+        "activity_cpu_percent": 103.15
+      },
+      "engine": {
+        "cpu_seconds": 0.91,
+        "rss_mib": 50.54,
+        "pss_mib": 40.1,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 40.63
+      }
+    },
+    {
+      "devices": 100,
+      "canvas_ready_ms": 336.0,
+      "telemetry": [
+        {
+          "response_and_render_ms": 109.4,
+          "until_two_frames_ms": 128.5,
+          "topology_and_layout_ms": 26.7,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 126.1,
+          "until_two_frames_ms": 144.1,
+          "topology_and_layout_ms": 35,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 84.1,
+          "until_two_frames_ms": 100.8,
+          "topology_and_layout_ms": 23,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 89,
+          "until_two_frames_ms": 106.1,
+          "topology_and_layout_ms": 25.5,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 103.6,
+          "until_two_frames_ms": 120.5,
+          "topology_and_layout_ms": 23.1,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 78.2,
+          "until_two_frames_ms": 95.2,
+          "topology_and_layout_ms": 46.1,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 74.3,
+          "until_two_frames_ms": 90.7,
+          "topology_and_layout_ms": 44.0,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 69.8,
+          "until_two_frames_ms": 85.8,
+          "topology_and_layout_ms": 40.1,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 69.2,
+          "until_two_frames_ms": 85.3,
+          "topology_and_layout_ms": 39,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 87.7,
+          "until_two_frames_ms": 103.4,
+          "topology_and_layout_ms": 43.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 98.2,
+          "until_two_frames_ms": 114.2,
+          "topology_and_layout_ms": 41.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 101,
+          "until_two_frames_ms": 116.5,
+          "topology_and_layout_ms": 39.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 100.9,
+          "until_two_frames_ms": 116.9,
+          "topology_and_layout_ms": 37.9,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 95.3,
+          "until_two_frames_ms": 111.7,
+          "topology_and_layout_ms": 38.3,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 132.5,
+          "until_two_frames_ms": 148,
+          "topology_and_layout_ms": 37.9,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 165.45,
+        "commit_and_render_ms": 310.87
+      },
+      "workload_seconds": 2.04,
+      "browser": {
+        "cpu_seconds": 3.5,
+        "rss_mib": 1007.46,
+        "pss_mib": 506.26,
+        "pss_processes": 9,
+        "processes": 9,
+        "activity_cpu_percent": 92.17
+      },
+      "engine": {
+        "cpu_seconds": 1.37,
+        "rss_mib": 56.15,
+        "pss_mib": 45.73,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 43.64
+      }
+    },
+    {
+      "devices": 200,
+      "canvas_ready_ms": 411.48,
+      "telemetry": [
+        {
+          "response_and_render_ms": 194.7,
+          "until_two_frames_ms": 221.6,
+          "topology_and_layout_ms": 42.6,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 165.8,
+          "until_two_frames_ms": 190.6,
+          "topology_and_layout_ms": 43.7,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 170,
+          "until_two_frames_ms": 200.7,
+          "topology_and_layout_ms": 47.9,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 170.8,
+          "until_two_frames_ms": 194.5,
+          "topology_and_layout_ms": 44,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 163.2,
+          "until_two_frames_ms": 189.6,
+          "topology_and_layout_ms": 41.1,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 153.8,
+          "until_two_frames_ms": 180.1,
+          "topology_and_layout_ms": 79.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 197.4,
+          "until_two_frames_ms": 229.2,
+          "topology_and_layout_ms": 88.8,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 143.3,
+          "until_two_frames_ms": 169.1,
+          "topology_and_layout_ms": 78.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 143.2,
+          "until_two_frames_ms": 171.2,
+          "topology_and_layout_ms": 77.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 150,
+          "until_two_frames_ms": 176.9,
+          "topology_and_layout_ms": 76.1,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 248.3,
+          "until_two_frames_ms": 274,
+          "topology_and_layout_ms": 77.2,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 226.5,
+          "until_two_frames_ms": 254.5,
+          "topology_and_layout_ms": 76.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 198.7,
+          "until_two_frames_ms": 227.5,
+          "topology_and_layout_ms": 77.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 206.9,
+          "until_two_frames_ms": 234.5,
+          "topology_and_layout_ms": 76.8,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 199.9,
+          "until_two_frames_ms": 227.8,
+          "topology_and_layout_ms": 78.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 245.46,
+        "commit_and_render_ms": 514.95
+      },
+      "workload_seconds": 3.72,
+      "browser": {
+        "cpu_seconds": 4.63,
+        "rss_mib": 1073.37,
+        "pss_mib": 571.94,
+        "pss_processes": 9,
+        "processes": 9,
+        "activity_cpu_percent": 77.72
+      },
+      "engine": {
+        "cpu_seconds": 2.56,
+        "rss_mib": 72.79,
+        "pss_mib": 62.36,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 50.56
+      }
+    },
+    {
+      "devices": 500,
+      "canvas_ready_ms": 809.12,
+      "telemetry": [
+        {
+          "response_and_render_ms": 599.8,
+          "until_two_frames_ms": 652.2,
+          "topology_and_layout_ms": 112.9,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 545,
+          "until_two_frames_ms": 601.2,
+          "topology_and_layout_ms": 115.4,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 562.8,
+          "until_two_frames_ms": 617.5,
+          "topology_and_layout_ms": 128.8,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 728.9,
+          "until_two_frames_ms": 779.5,
+          "topology_and_layout_ms": 113.6,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 571.8,
+          "until_two_frames_ms": 626.7,
+          "topology_and_layout_ms": 109.2,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 658.8,
+          "until_two_frames_ms": 716.5,
+          "topology_and_layout_ms": 237.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 618.9,
+          "until_two_frames_ms": 676.9,
+          "topology_and_layout_ms": 206,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 634.9,
+          "until_two_frames_ms": 694.6,
+          "topology_and_layout_ms": 208.9,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 616,
+          "until_two_frames_ms": 672.9,
+          "topology_and_layout_ms": 203.3,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 633.4,
+          "until_two_frames_ms": 690.3,
+          "topology_and_layout_ms": 203.0,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 821.9,
+          "until_two_frames_ms": 878.3,
+          "topology_and_layout_ms": 204.2,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 863.9,
+          "until_two_frames_ms": 923.1,
+          "topology_and_layout_ms": 203.2,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 658.3,
+          "until_two_frames_ms": 716.2,
+          "topology_and_layout_ms": 205.1,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 670,
+          "until_two_frames_ms": 726.8,
+          "topology_and_layout_ms": 200,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 651.9,
+          "until_two_frames_ms": 709.2,
+          "topology_and_layout_ms": 200,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 197.95,
+        "commit_and_render_ms": 1116.54
+      },
+      "workload_seconds": 11.87,
+      "browser": {
+        "cpu_seconds": 9.3,
+        "rss_mib": 1207.85,
+        "pss_mib": 710.35,
+        "pss_processes": 9,
+        "processes": 9,
+        "activity_cpu_percent": 55.6
+      },
+      "engine": {
+        "cpu_seconds": 10.26,
+        "rss_mib": 116.39,
+        "pss_mib": 106,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 72.03
+      }
+    },
+    {
+      "devices": 1000,
+      "canvas_ready_ms": 1748.94,
+      "telemetry": [
+        {
+          "response_and_render_ms": 2159.8,
+          "until_two_frames_ms": 2261.9,
+          "topology_and_layout_ms": 251.7,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1734.1,
+          "until_two_frames_ms": 1833.5,
+          "topology_and_layout_ms": 254.2,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1763.4,
+          "until_two_frames_ms": 1863.5,
+          "topology_and_layout_ms": 246.5,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1693.7,
+          "until_two_frames_ms": 1789.3,
+          "topology_and_layout_ms": 206.9,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1844.2,
+          "until_two_frames_ms": 1939.3,
+          "topology_and_layout_ms": 237.4,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 1516.7,
+          "until_two_frames_ms": 1627.2,
+          "topology_and_layout_ms": 479.8,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1272.1,
+          "until_two_frames_ms": 1383.2,
+          "topology_and_layout_ms": 474.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1267.1,
+          "until_two_frames_ms": 1419.9,
+          "topology_and_layout_ms": 483,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1264.3,
+          "until_two_frames_ms": 1386.9,
+          "topology_and_layout_ms": 469.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1253.5,
+          "until_two_frames_ms": 1363.1,
+          "topology_and_layout_ms": 467.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 1834.2,
+          "until_two_frames_ms": 1945.1,
+          "topology_and_layout_ms": 401,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1863.2,
+          "until_two_frames_ms": 1974.4,
+          "topology_and_layout_ms": 426.1,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1809.5,
+          "until_two_frames_ms": 1941.4,
+          "topology_and_layout_ms": 394.9,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1924.7,
+          "until_two_frames_ms": 2036.5,
+          "topology_and_layout_ms": 404.2,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1829,
+          "until_two_frames_ms": 1939.6,
+          "topology_and_layout_ms": 423.3,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 304.19,
+        "commit_and_render_ms": 2513.86
+      },
+      "workload_seconds": 29.34,
+      "browser": {
+        "cpu_seconds": 18.55,
+        "rss_mib": 1481.28,
+        "pss_mib": 984.84,
+        "pss_processes": 9,
+        "processes": 9,
+        "activity_cpu_percent": 48.57
+      },
+      "engine": {
+        "cpu_seconds": 31.87,
+        "rss_mib": 197.61,
+        "pss_mib": 187.16,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 91.07
+      }
+    }
+  ],
+  "chromium_after": [
+    {
+      "devices": 50,
+      "canvas_ready_ms": 280.31,
+      "telemetry": [
+        {
+          "response_and_render_ms": 52.1,
+          "until_two_frames_ms": 65.1,
+          "topology_and_layout_ms": 1.3,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 24.2,
+          "until_two_frames_ms": 42.5,
+          "topology_and_layout_ms": 1,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 26.7,
+          "until_two_frames_ms": 50.1,
+          "topology_and_layout_ms": 1.2,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 31.9,
+          "until_two_frames_ms": 49.9,
+          "topology_and_layout_ms": 0.9,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 26.1,
+          "until_two_frames_ms": 50,
+          "topology_and_layout_ms": 1.1,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 15.6,
+          "until_two_frames_ms": 33.3,
+          "topology_and_layout_ms": 0.9,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 18.3,
+          "until_two_frames_ms": 33.2,
+          "topology_and_layout_ms": 1.1,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 17.9,
+          "until_two_frames_ms": 33.4,
+          "topology_and_layout_ms": 1,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 17.1,
+          "until_two_frames_ms": 33.3,
+          "topology_and_layout_ms": 1,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 15.4,
+          "until_two_frames_ms": 33.2,
+          "topology_and_layout_ms": 0.6,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 37.2,
+          "until_two_frames_ms": 51.6,
+          "topology_and_layout_ms": 13.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 41.2,
+          "until_two_frames_ms": 51.4,
+          "topology_and_layout_ms": 15.9,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 35.6,
+          "until_two_frames_ms": 50.3,
+          "topology_and_layout_ms": 14.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 47.3,
+          "until_two_frames_ms": 60.4,
+          "topology_and_layout_ms": 18.8,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 31.5,
+          "until_two_frames_ms": 41.9,
+          "topology_and_layout_ms": 13.1,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 151.37,
+        "commit_and_render_ms": 228.48
+      },
+      "workload_seconds": 0.96,
+      "browser": {
+        "cpu_seconds": 2.21,
+        "rss_mib": 985.98,
+        "pss_mib": 484.72,
+        "pss_processes": 9,
+        "processes": 9,
+        "activity_cpu_percent": 87.43
+      },
+      "engine": {
+        "cpu_seconds": 0.61,
+        "rss_mib": 50.6,
+        "pss_mib": 40.16,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 38.51
+      }
+    },
+    {
+      "devices": 100,
+      "canvas_ready_ms": 299.56,
+      "telemetry": [
+        {
+          "response_and_render_ms": 56.6,
+          "until_two_frames_ms": 67.6,
+          "topology_and_layout_ms": 1.7,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 35,
+          "until_two_frames_ms": 60.7,
+          "topology_and_layout_ms": 1.2,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 44.4,
+          "until_two_frames_ms": 69.4,
+          "topology_and_layout_ms": 1.2,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 47.9,
+          "until_two_frames_ms": 64,
+          "topology_and_layout_ms": 1.2,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 47,
+          "until_two_frames_ms": 66.3,
+          "topology_and_layout_ms": 1.3,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 17.3,
+          "until_two_frames_ms": 34.6,
+          "topology_and_layout_ms": 1.2,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 19.3,
+          "until_two_frames_ms": 49.6,
+          "topology_and_layout_ms": 1.3,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 27.6,
+          "until_two_frames_ms": 54.8,
+          "topology_and_layout_ms": 1.3,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 25.1,
+          "until_two_frames_ms": 45.9,
+          "topology_and_layout_ms": 1.1,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 28.2,
+          "until_two_frames_ms": 49.7,
+          "topology_and_layout_ms": 1.4,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 59.5,
+          "until_two_frames_ms": 74.4,
+          "topology_and_layout_ms": 26.2,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 51.9,
+          "until_two_frames_ms": 66.5,
+          "topology_and_layout_ms": 25,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 52.7,
+          "until_two_frames_ms": 67.8,
+          "topology_and_layout_ms": 26.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 76.4,
+          "until_two_frames_ms": 89.7,
+          "topology_and_layout_ms": 32.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 47.3,
+          "until_two_frames_ms": 59.7,
+          "topology_and_layout_ms": 21.2,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 168.87,
+        "commit_and_render_ms": 275.41
+      },
+      "workload_seconds": 1.25,
+      "browser": {
+        "cpu_seconds": 2.63,
+        "rss_mib": 991.18,
+        "pss_mib": 494.25,
+        "pss_processes": 9,
+        "processes": 9,
+        "activity_cpu_percent": 94.12
+      },
+      "engine": {
+        "cpu_seconds": 0.8,
+        "rss_mib": 54.69,
+        "pss_mib": 44.32,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 39.08
+      }
+    },
+    {
+      "devices": 200,
+      "canvas_ready_ms": 326.55,
+      "telemetry": [
+        {
+          "response_and_render_ms": 80.4,
+          "until_two_frames_ms": 96.5,
+          "topology_and_layout_ms": 3.8,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 60.8,
+          "until_two_frames_ms": 76.4,
+          "topology_and_layout_ms": 3,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 57.4,
+          "until_two_frames_ms": 81.6,
+          "topology_and_layout_ms": 2.1,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 69.4,
+          "until_two_frames_ms": 83.8,
+          "topology_and_layout_ms": 1.7,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 58,
+          "until_two_frames_ms": 82.6,
+          "topology_and_layout_ms": 1.7,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 26.6,
+          "until_two_frames_ms": 49.9,
+          "topology_and_layout_ms": 1.1,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 31.3,
+          "until_two_frames_ms": 50.3,
+          "topology_and_layout_ms": 0.9,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 22.1,
+          "until_two_frames_ms": 49.4,
+          "topology_and_layout_ms": 0.9,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 29.2,
+          "until_two_frames_ms": 52.6,
+          "topology_and_layout_ms": 0.9,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 34.1,
+          "until_two_frames_ms": 65.2,
+          "topology_and_layout_ms": 0.9,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 100.4,
+          "until_two_frames_ms": 123.6,
+          "topology_and_layout_ms": 45.2,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 103.2,
+          "until_two_frames_ms": 123.6,
+          "topology_and_layout_ms": 45.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 104.4,
+          "until_two_frames_ms": 124.2,
+          "topology_and_layout_ms": 46.7,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 94.9,
+          "until_two_frames_ms": 117.2,
+          "topology_and_layout_ms": 43.7,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 88.3,
+          "until_two_frames_ms": 107.9,
+          "topology_and_layout_ms": 43.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 164.23,
+        "commit_and_render_ms": 322.43
+      },
+      "workload_seconds": 1.66,
+      "browser": {
+        "cpu_seconds": 3,
+        "rss_mib": 1027.04,
+        "pss_mib": 527.98,
+        "pss_processes": 9,
+        "processes": 9,
+        "activity_cpu_percent": 93.04
+      },
+      "engine": {
+        "cpu_seconds": 1.09,
+        "rss_mib": 70.41,
+        "pss_mib": 59.95,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 44.1
+      }
+    },
+    {
+      "devices": 500,
+      "canvas_ready_ms": 534.71,
+      "telemetry": [
+        {
+          "response_and_render_ms": 183.1,
+          "until_two_frames_ms": 205.9,
+          "topology_and_layout_ms": 3.7,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 134.6,
+          "until_two_frames_ms": 159.4,
+          "topology_and_layout_ms": 3,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 126.7,
+          "until_two_frames_ms": 147.5,
+          "topology_and_layout_ms": 3.2,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 145.5,
+          "until_two_frames_ms": 166.5,
+          "topology_and_layout_ms": 3,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 156.4,
+          "until_two_frames_ms": 189.4,
+          "topology_and_layout_ms": 3,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 57.1,
+          "until_two_frames_ms": 77.1,
+          "topology_and_layout_ms": 1.7,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 45.7,
+          "until_two_frames_ms": 66.8,
+          "topology_and_layout_ms": 1.5,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 44.3,
+          "until_two_frames_ms": 67,
+          "topology_and_layout_ms": 1.1,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 48.8,
+          "until_two_frames_ms": 66.4,
+          "topology_and_layout_ms": 1.3,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 46,
+          "until_two_frames_ms": 67.2,
+          "topology_and_layout_ms": 1.3,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 222.2,
+          "until_two_frames_ms": 265.2,
+          "topology_and_layout_ms": 119.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 261,
+          "until_two_frames_ms": 303.8,
+          "topology_and_layout_ms": 116.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 232.1,
+          "until_two_frames_ms": 274.8,
+          "topology_and_layout_ms": 125.8,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 257.5,
+          "until_two_frames_ms": 300.6,
+          "topology_and_layout_ms": 110.3,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 210,
+          "until_two_frames_ms": 252.7,
+          "topology_and_layout_ms": 109.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 199.39,
+        "commit_and_render_ms": 540.5
+      },
+      "workload_seconds": 3.24,
+      "browser": {
+        "cpu_seconds": 4.64,
+        "rss_mib": 1122.55,
+        "pss_mib": 625.96,
+        "pss_processes": 9,
+        "processes": 9,
+        "activity_cpu_percent": 81.52
+      },
+      "engine": {
+        "cpu_seconds": 2.27,
+        "rss_mib": 112.53,
+        "pss_mib": 102.13,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 52.19
+      }
+    },
+    {
+      "devices": 1000,
+      "canvas_ready_ms": 936.81,
+      "telemetry": [
+        {
+          "response_and_render_ms": 367.3,
+          "until_two_frames_ms": 415.1,
+          "topology_and_layout_ms": 6.7,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 338.2,
+          "until_two_frames_ms": 373.1,
+          "topology_and_layout_ms": 5.9,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 309,
+          "until_two_frames_ms": 342.2,
+          "topology_and_layout_ms": 5.5,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 293.3,
+          "until_two_frames_ms": 337.5,
+          "topology_and_layout_ms": 6.1,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 322.9,
+          "until_two_frames_ms": 366.4,
+          "topology_and_layout_ms": 5.8,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 109.6,
+          "until_two_frames_ms": 139.1,
+          "topology_and_layout_ms": 2.6,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 97,
+          "until_two_frames_ms": 139.3,
+          "topology_and_layout_ms": 3.1,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 93.5,
+          "until_two_frames_ms": 122.4,
+          "topology_and_layout_ms": 2.3,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 95.1,
+          "until_two_frames_ms": 131.2,
+          "topology_and_layout_ms": 2.2,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 95.8,
+          "until_two_frames_ms": 127.5,
+          "topology_and_layout_ms": 2.3,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 575.2,
+          "until_two_frames_ms": 656.3,
+          "topology_and_layout_ms": 265.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 478.6,
+          "until_two_frames_ms": 559,
+          "topology_and_layout_ms": 257.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 540.5,
+          "until_two_frames_ms": 619.2,
+          "topology_and_layout_ms": 253.8,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 451.5,
+          "until_two_frames_ms": 547.2,
+          "topology_and_layout_ms": 243.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 531.5,
+          "until_two_frames_ms": 608.7,
+          "topology_and_layout_ms": 264.0,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 336.69,
+        "commit_and_render_ms": 1116.92
+      },
+      "workload_seconds": 6.7,
+      "browser": {
+        "cpu_seconds": 7.74,
+        "rss_mib": 1326.13,
+        "pss_mib": 824.63,
+        "pss_processes": 9,
+        "processes": 9,
+        "activity_cpu_percent": 71.98
+      },
+      "engine": {
+        "cpu_seconds": 5.16,
+        "rss_mib": 210.09,
+        "pss_mib": 199.61,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 59.29
+      }
+    }
+  ],
+  "native_qt_before": [
+    {
+      "devices": 50,
+      "canvas_ready_ms": 473.46,
+      "telemetry": [
+        {
+          "response_and_render_ms": 79,
+          "until_two_frames_ms": 90,
+          "topology_and_layout_ms": 17.4,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 67.1,
+          "until_two_frames_ms": 78.6,
+          "topology_and_layout_ms": 16.5,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 75.9,
+          "until_two_frames_ms": 87.9,
+          "topology_and_layout_ms": 20.5,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 54.3,
+          "until_two_frames_ms": 64.3,
+          "topology_and_layout_ms": 14.8,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 55.5,
+          "until_two_frames_ms": 65.8,
+          "topology_and_layout_ms": 16.6,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 52.8,
+          "until_two_frames_ms": 63.2,
+          "topology_and_layout_ms": 33.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 56.1,
+          "until_two_frames_ms": 66.2,
+          "topology_and_layout_ms": 33.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 51.4,
+          "until_two_frames_ms": 60.1,
+          "topology_and_layout_ms": 31.3,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 60.9,
+          "until_two_frames_ms": 70.7,
+          "topology_and_layout_ms": 41.3,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 59.7,
+          "until_two_frames_ms": 72.5,
+          "topology_and_layout_ms": 37.9,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 74,
+          "until_two_frames_ms": 82.3,
+          "topology_and_layout_ms": 32.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 64.5,
+          "until_two_frames_ms": 74,
+          "topology_and_layout_ms": 28.8,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 86.3,
+          "until_two_frames_ms": 95.8,
+          "topology_and_layout_ms": 31.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 66.8,
+          "until_two_frames_ms": 75,
+          "topology_and_layout_ms": 28.1,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 72.8,
+          "until_two_frames_ms": 81.4,
+          "topology_and_layout_ms": 27.9,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 178.57,
+        "commit_and_render_ms": 282.06
+      },
+      "workload_seconds": 1.46,
+      "browser": {
+        "cpu_seconds": 6.74,
+        "rss_mib": 767.7,
+        "pss_mib": 504.29,
+        "pss_processes": 5,
+        "processes": 5,
+        "activity_cpu_percent": 286.55
+      },
+      "engine": {
+        "cpu_seconds": 1.03,
+        "rss_mib": 52.8,
+        "pss_mib": 42.06,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 34.88
+      }
+    },
+    {
+      "devices": 100,
+      "canvas_ready_ms": 436.82,
+      "telemetry": [
+        {
+          "response_and_render_ms": 112.6,
+          "until_two_frames_ms": 128.6,
+          "topology_and_layout_ms": 28.4,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 101.2,
+          "until_two_frames_ms": 117.2,
+          "topology_and_layout_ms": 29.5,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 92.2,
+          "until_two_frames_ms": 106.2,
+          "topology_and_layout_ms": 28.8,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 94.5,
+          "until_two_frames_ms": 109.7,
+          "topology_and_layout_ms": 30.8,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 131.4,
+          "until_two_frames_ms": 151.8,
+          "topology_and_layout_ms": 34,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 104.6,
+          "until_two_frames_ms": 122.3,
+          "topology_and_layout_ms": 64.7,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 143.1,
+          "until_two_frames_ms": 157.8,
+          "topology_and_layout_ms": 64.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 109.9,
+          "until_two_frames_ms": 122.8,
+          "topology_and_layout_ms": 72.3,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 90,
+          "until_two_frames_ms": 102.7,
+          "topology_and_layout_ms": 52.1,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 107.6,
+          "until_two_frames_ms": 120.7,
+          "topology_and_layout_ms": 58,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 132.8,
+          "until_two_frames_ms": 146.1,
+          "topology_and_layout_ms": 54.7,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 132,
+          "until_two_frames_ms": 145.9,
+          "topology_and_layout_ms": 55.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 123,
+          "until_two_frames_ms": 136.3,
+          "topology_and_layout_ms": 60.2,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 113.9,
+          "until_two_frames_ms": 126.8,
+          "topology_and_layout_ms": 52.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 113.3,
+          "until_two_frames_ms": 125.8,
+          "topology_and_layout_ms": 53.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 162.1,
+        "commit_and_render_ms": 325.77
+      },
+      "workload_seconds": 2.31,
+      "browser": {
+        "cpu_seconds": 8.09,
+        "rss_mib": 812.11,
+        "pss_mib": 548.98,
+        "pss_processes": 5,
+        "processes": 5,
+        "activity_cpu_percent": 230.51
+      },
+      "engine": {
+        "cpu_seconds": 1.45,
+        "rss_mib": 58.23,
+        "pss_mib": 47.5,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 40.3
+      }
+    },
+    {
+      "devices": 200,
+      "canvas_ready_ms": 544.04,
+      "telemetry": [
+        {
+          "response_and_render_ms": 219.3,
+          "until_two_frames_ms": 245.7,
+          "topology_and_layout_ms": 55.4,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 193.2,
+          "until_two_frames_ms": 216.6,
+          "topology_and_layout_ms": 56.5,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 181.7,
+          "until_two_frames_ms": 206.6,
+          "topology_and_layout_ms": 55.6,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 190.8,
+          "until_two_frames_ms": 216.3,
+          "topology_and_layout_ms": 59.6,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 210.5,
+          "until_two_frames_ms": 239.1,
+          "topology_and_layout_ms": 59.9,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 198.5,
+          "until_two_frames_ms": 222,
+          "topology_and_layout_ms": 125.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 213.9,
+          "until_two_frames_ms": 237.2,
+          "topology_and_layout_ms": 124.9,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 190.1,
+          "until_two_frames_ms": 211.3,
+          "topology_and_layout_ms": 111.3,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 174.9,
+          "until_two_frames_ms": 196.5,
+          "topology_and_layout_ms": 104.1,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 179.4,
+          "until_two_frames_ms": 201.1,
+          "topology_and_layout_ms": 109.3,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 233.7,
+          "until_two_frames_ms": 256.2,
+          "topology_and_layout_ms": 104.2,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 295.6,
+          "until_two_frames_ms": 316.1,
+          "topology_and_layout_ms": 104.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 246.2,
+          "until_two_frames_ms": 268.1,
+          "topology_and_layout_ms": 111.9,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 238.2,
+          "until_two_frames_ms": 260.1,
+          "topology_and_layout_ms": 103.3,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 232.6,
+          "until_two_frames_ms": 256.1,
+          "topology_and_layout_ms": 105.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 260.53,
+        "commit_and_render_ms": 624.1
+      },
+      "workload_seconds": 4.24,
+      "browser": {
+        "cpu_seconds": 10.1,
+        "rss_mib": 870.24,
+        "pss_mib": 607.91,
+        "pss_processes": 5,
+        "processes": 5,
+        "activity_cpu_percent": 161.46
+      },
+      "engine": {
+        "cpu_seconds": 2.64,
+        "rss_mib": 70.97,
+        "pss_mib": 60.25,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 46.2
+      }
+    },
+    {
+      "devices": 500,
+      "canvas_ready_ms": 1030.16,
+      "telemetry": [
+        {
+          "response_and_render_ms": 745.1,
+          "until_two_frames_ms": 808.9,
+          "topology_and_layout_ms": 144,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 758.9,
+          "until_two_frames_ms": 815.1,
+          "topology_and_layout_ms": 145.3,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 579.5,
+          "until_two_frames_ms": 638.5,
+          "topology_and_layout_ms": 151.1,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 614.7,
+          "until_two_frames_ms": 675,
+          "topology_and_layout_ms": 144,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 790,
+          "until_two_frames_ms": 850.3,
+          "topology_and_layout_ms": 142.5,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 596.7,
+          "until_two_frames_ms": 644.5,
+          "topology_and_layout_ms": 320.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 527.4,
+          "until_two_frames_ms": 577.6,
+          "topology_and_layout_ms": 266.7,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 559.1,
+          "until_two_frames_ms": 607.6,
+          "topology_and_layout_ms": 296.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 550.3,
+          "until_two_frames_ms": 602.7,
+          "topology_and_layout_ms": 267.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 532.9,
+          "until_two_frames_ms": 588.9,
+          "topology_and_layout_ms": 274.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 810.9,
+          "until_two_frames_ms": 861.4,
+          "topology_and_layout_ms": 272.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 740.1,
+          "until_two_frames_ms": 805.1,
+          "topology_and_layout_ms": 268.8,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 957.3,
+          "until_two_frames_ms": 1009.7,
+          "topology_and_layout_ms": 274,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 770.2,
+          "until_two_frames_ms": 824,
+          "topology_and_layout_ms": 287.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 751.4,
+          "until_two_frames_ms": 803.7,
+          "topology_and_layout_ms": 273.3,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 502.69,
+        "commit_and_render_ms": 1427.81
+      },
+      "workload_seconds": 12.63,
+      "browser": {
+        "cpu_seconds": 15.98,
+        "rss_mib": 1066.66,
+        "pss_mib": 807.89,
+        "pss_processes": 5,
+        "processes": 5,
+        "activity_cpu_percent": 92.94
+      },
+      "engine": {
+        "cpu_seconds": 10.57,
+        "rss_mib": 119.05,
+        "pss_mib": 108.34,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 67.69
+      }
+    },
+    {
+      "devices": 1000,
+      "canvas_ready_ms": 2065.5,
+      "telemetry": [
+        {
+          "response_and_render_ms": 1856.9,
+          "until_two_frames_ms": 1973.5,
+          "topology_and_layout_ms": 306.1,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1720.8,
+          "until_two_frames_ms": 1843,
+          "topology_and_layout_ms": 316.4,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1740.4,
+          "until_two_frames_ms": 1859,
+          "topology_and_layout_ms": 314.5,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1725.8,
+          "until_two_frames_ms": 1836.8,
+          "topology_and_layout_ms": 319.2,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1793.7,
+          "until_two_frames_ms": 1909.2,
+          "topology_and_layout_ms": 309.7,
+          "topology_calls": 1,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 1653.8,
+          "until_two_frames_ms": 1755.6,
+          "topology_and_layout_ms": 617,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1495.5,
+          "until_two_frames_ms": 1593.1,
+          "topology_and_layout_ms": 635.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1481.1,
+          "until_two_frames_ms": 1580.5,
+          "topology_and_layout_ms": 613,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 1493.3,
+          "until_two_frames_ms": 1590.9,
+          "topology_and_layout_ms": 635.9,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 2024.9,
+          "until_two_frames_ms": 2125.2,
+          "topology_and_layout_ms": 591.0,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 2673,
+          "until_two_frames_ms": 2776.9,
+          "topology_and_layout_ms": 606.8,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 2090.1,
+          "until_two_frames_ms": 2191.2,
+          "topology_and_layout_ms": 596.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 2102.6,
+          "until_two_frames_ms": 2204.1,
+          "topology_and_layout_ms": 612.9,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 2209,
+          "until_two_frames_ms": 2313.4,
+          "topology_and_layout_ms": 603.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 2098.4,
+          "until_two_frames_ms": 2197.2,
+          "topology_and_layout_ms": 595.9,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 463.78,
+        "commit_and_render_ms": 3005.67
+      },
+      "workload_seconds": 32.88,
+      "browser": {
+        "cpu_seconds": 27.23,
+        "rss_mib": 1335.72,
+        "pss_mib": 1077.35,
+        "pss_processes": 5,
+        "processes": 5,
+        "activity_cpu_percent": 65.06
+      },
+      "engine": {
+        "cpu_seconds": 31.91,
+        "rss_mib": 192.5,
+        "pss_mib": 181.75,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 80.15
+      }
+    }
+  ],
+  "native_qt_after": [
+    {
+      "devices": 50,
+      "canvas_ready_ms": 424.34,
+      "telemetry": [
+        {
+          "response_and_render_ms": 43,
+          "until_two_frames_ms": 51,
+          "topology_and_layout_ms": 1.6,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 32.7,
+          "until_two_frames_ms": 67.9,
+          "topology_and_layout_ms": 1,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 42.4,
+          "until_two_frames_ms": 69.7,
+          "topology_and_layout_ms": 1.8,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 40.1,
+          "until_two_frames_ms": 62.3,
+          "topology_and_layout_ms": 1.3,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 32.7,
+          "until_two_frames_ms": 59.8,
+          "topology_and_layout_ms": 1.1,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 26,
+          "until_two_frames_ms": 48.6,
+          "topology_and_layout_ms": 3,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 18.8,
+          "until_two_frames_ms": 33.7,
+          "topology_and_layout_ms": 0.9,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 20.3,
+          "until_two_frames_ms": 32.8,
+          "topology_and_layout_ms": 0.9,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 18.7,
+          "until_two_frames_ms": 50.4,
+          "topology_and_layout_ms": 0.8,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 38.8,
+          "until_two_frames_ms": 59.5,
+          "topology_and_layout_ms": 1,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 85.9,
+          "until_two_frames_ms": 97.5,
+          "topology_and_layout_ms": 44.7,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 54.6,
+          "until_two_frames_ms": 61.9,
+          "topology_and_layout_ms": 17.3,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 40.2,
+          "until_two_frames_ms": 48,
+          "topology_and_layout_ms": 17.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 39.9,
+          "until_two_frames_ms": 47.3,
+          "topology_and_layout_ms": 17.6,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 56.7,
+          "until_two_frames_ms": 64.5,
+          "topology_and_layout_ms": 22.8,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 168.06,
+        "commit_and_render_ms": 266.18
+      },
+      "workload_seconds": 1.17,
+      "browser": {
+        "cpu_seconds": 6.94,
+        "rss_mib": 755.92,
+        "pss_mib": 493.83,
+        "pss_processes": 5,
+        "processes": 5,
+        "activity_cpu_percent": 372.78
+      },
+      "engine": {
+        "cpu_seconds": 0.67,
+        "rss_mib": 50.84,
+        "pss_mib": 40.11,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 32.49
+      }
+    },
+    {
+      "devices": 100,
+      "canvas_ready_ms": 382.62,
+      "telemetry": [
+        {
+          "response_and_render_ms": 57.3,
+          "until_two_frames_ms": 66.9,
+          "topology_and_layout_ms": 1.9,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 42.3,
+          "until_two_frames_ms": 72,
+          "topology_and_layout_ms": 1.5,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 62.4,
+          "until_two_frames_ms": 83.3,
+          "topology_and_layout_ms": 1.4,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 42.6,
+          "until_two_frames_ms": 69.4,
+          "topology_and_layout_ms": 1.5,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 58.3,
+          "until_two_frames_ms": 81.6,
+          "topology_and_layout_ms": 1.7,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 28.3,
+          "until_two_frames_ms": 50.7,
+          "topology_and_layout_ms": 0.8,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 35.6,
+          "until_two_frames_ms": 59.6,
+          "topology_and_layout_ms": 1.5,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 38.4,
+          "until_two_frames_ms": 59.2,
+          "topology_and_layout_ms": 0.7,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 30.7,
+          "until_two_frames_ms": 47.5,
+          "topology_and_layout_ms": 1.6,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 31.5,
+          "until_two_frames_ms": 51.6,
+          "topology_and_layout_ms": 0.8,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 76.3,
+          "until_two_frames_ms": 89.9,
+          "topology_and_layout_ms": 35.8,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 58.2,
+          "until_two_frames_ms": 70.2,
+          "topology_and_layout_ms": 28.2,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 61,
+          "until_two_frames_ms": 74.9,
+          "topology_and_layout_ms": 30.3,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 71.6,
+          "until_two_frames_ms": 85.1,
+          "topology_and_layout_ms": 30.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 62.8,
+          "until_two_frames_ms": 74.8,
+          "topology_and_layout_ms": 29.8,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 167.54,
+        "commit_and_render_ms": 272.69
+      },
+      "workload_seconds": 1.36,
+      "browser": {
+        "cpu_seconds": 6.74,
+        "rss_mib": 777.78,
+        "pss_mib": 519.28,
+        "pss_processes": 5,
+        "processes": 5,
+        "activity_cpu_percent": 316.26
+      },
+      "engine": {
+        "cpu_seconds": 0.82,
+        "rss_mib": 56.56,
+        "pss_mib": 45.87,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 38.89
+      }
+    },
+    {
+      "devices": 200,
+      "canvas_ready_ms": 539.87,
+      "telemetry": [
+        {
+          "response_and_render_ms": 82.7,
+          "until_two_frames_ms": 95.4,
+          "topology_and_layout_ms": 2.5,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 65.1,
+          "until_two_frames_ms": 93.8,
+          "topology_and_layout_ms": 2,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 64.7,
+          "until_two_frames_ms": 94.2,
+          "topology_and_layout_ms": 1.7,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 68.9,
+          "until_two_frames_ms": 82.1,
+          "topology_and_layout_ms": 2,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 86.7,
+          "until_two_frames_ms": 99.9,
+          "topology_and_layout_ms": 2,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 25.6,
+          "until_two_frames_ms": 52.6,
+          "topology_and_layout_ms": 1.1,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 49.8,
+          "until_two_frames_ms": 63.5,
+          "topology_and_layout_ms": 3.5,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 39.3,
+          "until_two_frames_ms": 53.9,
+          "topology_and_layout_ms": 2,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 29,
+          "until_two_frames_ms": 45.9,
+          "topology_and_layout_ms": 1.3,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 27.8,
+          "until_two_frames_ms": 52.4,
+          "topology_and_layout_ms": 1.1,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 156.8,
+          "until_two_frames_ms": 181.1,
+          "topology_and_layout_ms": 86.2,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 107.9,
+          "until_two_frames_ms": 127.7,
+          "topology_and_layout_ms": 57.7,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 125.1,
+          "until_two_frames_ms": 145,
+          "topology_and_layout_ms": 58,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 111.3,
+          "until_two_frames_ms": 131.2,
+          "topology_and_layout_ms": 58.3,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 110.3,
+          "until_two_frames_ms": 130,
+          "topology_and_layout_ms": 59.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 198.41,
+        "commit_and_render_ms": 364.34
+      },
+      "workload_seconds": 1.89,
+      "browser": {
+        "cpu_seconds": 7.55,
+        "rss_mib": 826.86,
+        "pss_mib": 566.48,
+        "pss_processes": 5,
+        "processes": 5,
+        "activity_cpu_percent": 239.7
+      },
+      "engine": {
+        "cpu_seconds": 1.23,
+        "rss_mib": 70.11,
+        "pss_mib": 59.31,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 41.89
+      }
+    },
+    {
+      "devices": 500,
+      "canvas_ready_ms": 681.8,
+      "telemetry": [
+        {
+          "response_and_render_ms": 189.1,
+          "until_two_frames_ms": 215.6,
+          "topology_and_layout_ms": 3.9,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 143.8,
+          "until_two_frames_ms": 165.6,
+          "topology_and_layout_ms": 3.4,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 158.1,
+          "until_two_frames_ms": 185.8,
+          "topology_and_layout_ms": 4,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 149.3,
+          "until_two_frames_ms": 171,
+          "topology_and_layout_ms": 3.7,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 214.3,
+          "until_two_frames_ms": 237.5,
+          "topology_and_layout_ms": 7.5,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 58.9,
+          "until_two_frames_ms": 75.5,
+          "topology_and_layout_ms": 2.3,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 65.6,
+          "until_two_frames_ms": 84.1,
+          "topology_and_layout_ms": 2.9,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 76.8,
+          "until_two_frames_ms": 97.9,
+          "topology_and_layout_ms": 3.0,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 80.8,
+          "until_two_frames_ms": 101.3,
+          "topology_and_layout_ms": 2.1,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 57.3,
+          "until_two_frames_ms": 73.9,
+          "topology_and_layout_ms": 2.0,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 277.3,
+          "until_two_frames_ms": 320.2,
+          "topology_and_layout_ms": 157.1,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 252.9,
+          "until_two_frames_ms": 297.4,
+          "topology_and_layout_ms": 142.4,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 256.1,
+          "until_two_frames_ms": 298,
+          "topology_and_layout_ms": 143.1,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 301.3,
+          "until_two_frames_ms": 343.3,
+          "topology_and_layout_ms": 149.0,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 269,
+          "until_two_frames_ms": 314.7,
+          "topology_and_layout_ms": 152.2,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 234.44,
+        "commit_and_render_ms": 597.05
+      },
+      "workload_seconds": 3.65,
+      "browser": {
+        "cpu_seconds": 9.2,
+        "rss_mib": 976.29,
+        "pss_mib": 723.72,
+        "pss_processes": 5,
+        "processes": 5,
+        "activity_cpu_percent": 159.95
+      },
+      "engine": {
+        "cpu_seconds": 2.51,
+        "rss_mib": 113.87,
+        "pss_mib": 103.2,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 51.77
+      }
+    },
+    {
+      "devices": 1000,
+      "canvas_ready_ms": 1125.61,
+      "telemetry": [
+        {
+          "response_and_render_ms": 384.8,
+          "until_two_frames_ms": 427.7,
+          "topology_and_layout_ms": 7.4,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 282.4,
+          "until_two_frames_ms": 319.6,
+          "topology_and_layout_ms": 6.3,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 317.8,
+          "until_two_frames_ms": 353.2,
+          "topology_and_layout_ms": 6.2,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 289.4,
+          "until_two_frames_ms": 326,
+          "topology_and_layout_ms": 6.7,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 456.5,
+          "until_two_frames_ms": 493.5,
+          "topology_and_layout_ms": 6.5,
+          "topology_calls": 1,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "snapshots": [
+        {
+          "response_and_render_ms": 133.4,
+          "until_two_frames_ms": 164.3,
+          "topology_and_layout_ms": 4.9,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 123,
+          "until_two_frames_ms": 156.3,
+          "topology_and_layout_ms": 4.8,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 110.6,
+          "until_two_frames_ms": 146.3,
+          "topology_and_layout_ms": 4.3,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 121.7,
+          "until_two_frames_ms": 156.2,
+          "topology_and_layout_ms": 3.8,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        },
+        {
+          "response_and_render_ms": 105.2,
+          "until_two_frames_ms": 134.1,
+          "topology_and_layout_ms": 3.6,
+          "topology_calls": 2,
+          "same_node": true,
+          "same_edge": true
+        }
+      ],
+      "geometry": [
+        {
+          "response_and_render_ms": 592.7,
+          "until_two_frames_ms": 680.6,
+          "topology_and_layout_ms": 324.1,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 602.9,
+          "until_two_frames_ms": 685.4,
+          "topology_and_layout_ms": 316.5,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 675.2,
+          "until_two_frames_ms": 766.2,
+          "topology_and_layout_ms": 311.0,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 609.8,
+          "until_two_frames_ms": 691.6,
+          "topology_and_layout_ms": 323.8,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        },
+        {
+          "response_and_render_ms": 624.7,
+          "until_two_frames_ms": 710.9,
+          "topology_and_layout_ms": 311,
+          "topology_calls": 2,
+          "same_node": false,
+          "same_edge": false
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "drag": {
+        "preview_ms": 942.45,
+        "commit_and_render_ms": 1733.4
+      },
+      "workload_seconds": 8.06,
+      "browser": {
+        "cpu_seconds": 14.29,
+        "rss_mib": 1221.69,
+        "pss_mib": 954.4,
+        "pss_processes": 5,
+        "processes": 5,
+        "activity_cpu_percent": 122.73
+      },
+      "engine": {
+        "cpu_seconds": 5.56,
+        "rss_mib": 196.0,
+        "pss_mib": 185.26,
+        "pss_processes": 1,
+        "processes": 1,
+        "activity_cpu_percent": 53.74
+      }
+    }
+  ],
+  "step_components_before_projection_change": [
+    {
+      "execute_ms": 93.52,
+      "save_ms": 585.16,
+      "response_state_ms": 558.48,
+      "encode_ms": 11.92,
+      "response_bytes": 2657290
+    },
+    {
+      "execute_ms": 91.88,
+      "save_ms": 578.18,
+      "response_state_ms": 557.99,
+      "encode_ms": 13.02,
+      "response_bytes": 2659527
+    },
+    {
+      "execute_ms": 122.15,
+      "save_ms": 580.3,
+      "response_state_ms": 556.27,
+      "encode_ms": 12.98,
+      "response_bytes": 2661707
+    },
+    {
+      "execute_ms": 97.25,
+      "save_ms": 579.28,
+      "response_state_ms": 555.25,
+      "encode_ms": 13.33,
+      "response_bytes": 2663811
+    },
+    {
+      "execute_ms": 147.21,
+      "save_ms": 579.57,
+      "response_state_ms": 556.1,
+      "encode_ms": 11.9,
+      "response_bytes": 2665998
+    }
+  ],
+  "step_components_after_projection_change": [
+    {
+      "execute_ms": 97.13,
+      "save_ms": 83.06,
+      "response_state_ms": 58.99,
+      "encode_ms": 11.58,
+      "response_bytes": 2657290
+    },
+    {
+      "execute_ms": 92.08,
+      "save_ms": 79.97,
+      "response_state_ms": 59.06,
+      "encode_ms": 12.83,
+      "response_bytes": 2659527
+    },
+    {
+      "execute_ms": 130.87,
+      "save_ms": 83.71,
+      "response_state_ms": 57.6,
+      "encode_ms": 12.67,
+      "response_bytes": 2661707
+    },
+    {
+      "execute_ms": 97.84,
+      "save_ms": 80.74,
+      "response_state_ms": 62.78,
+      "encode_ms": 12.96,
+      "response_bytes": 2663811
+    },
+    {
+      "execute_ms": 142.45,
+      "save_ms": 79.61,
+      "response_state_ms": 56.42,
+      "encode_ms": 11.84,
+      "response_bytes": 2665998
+    }
+  ]
+}

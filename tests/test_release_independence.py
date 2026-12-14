@@ -16,6 +16,19 @@ class ReleaseIndependenceTests(unittest.TestCase):
             self.assertIn('viewBox="0 0 64 64"', svg)
             self.assertNotIn('<script', svg)
 
+    def test_classic_logical_artwork_is_original_and_well_formed(self):
+        from xml.etree import ElementTree
+        from netsim.classic_icons import ART
+        for key in ART:
+            with self.subTest(icon=key):
+                data=icon_svg("classic-device/"+key+".svg")
+                root=ElementTree.fromstring(data)
+                self.assertEqual(root.attrib["viewBox"],"0 0 64 64")
+                self.assertNotIn(b"<script",data)
+                self.assertNotIn(b"href=",data)
+                self.assertNotEqual(data,icon_svg("device/"+key+".svg"))
+        self.assertEqual(icon_svg("classic-device/unknown.svg"),icon_svg("device/unknown.svg"))
+
     def test_branding_is_consistent(self):
         self.assertEqual(PRODUCT, "Packet Tracker and Simulator")
         html = (ROOT / "web/index.html").read_text()

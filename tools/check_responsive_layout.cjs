@@ -1,32 +1,13 @@
 /* Real browser regression for split-screen, narrow, short and desktop windows. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'/tmp/pts-playwright-tests/node_modules/playwright-core');
-const {spawn,spawnSync}=require('child_process');
+const {spawn}=require('child_process');
 const fs=require('fs'),path=require('path'),os=require('os'),assert=require('assert/strict');
 (async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pts-responsive-'));
  const ready=path.join(dir,'ready');
- // Generate the test fixture locally; never publish user-saved lab files.
- const fixture=String.raw`import sys
-from netsim.model import NetworkLab
-n=NetworkLab()
-for kind,name,x,y in [
- ('router','R1',230,90),('router','R2',620,90),('router','R3',440,220),
- ('switch','S1',150,320),('switch','S2',735,320),('switch','S3',445,355),
- ('pc','P1',70,450),('pc','P2',240,450),('pc','P3',650,450),
- ('pc','P4',810,450),('pc','P5',360,480),('pc','P6',530,480)]:
- n.add_device(kind,name,x,y)
-for a,ai,b,bi in [
- ('R1','g0/0','R2','g0/0'),('R2','g0/1','R3','g0/0'),
- ('R3','g0/1','R1','g0/1'),('R1','g0/2','S1','g0/1'),
- ('R2','g0/2','S2','g0/1'),('R3','g0/2','S3','g0/1'),
- ('P1','eth0','S1','fa0/1'),('P2','eth0','S1','fa0/2'),
- ('P3','eth0','S2','fa0/1'),('P4','eth0','S2','fa0/2'),
- ('P5','eth0','S3','fa0/1'),('P6','eth0','S3','fa0/2')]:
- n.connect(a,ai,b,bi)
-n.save(sys.argv[1])`;
- const created=spawnSync('python3',['-c',fixture,path.join(dir,'lab.json')],
-                         {cwd:process.cwd(),encoding:'utf8'});
- assert.equal(created.status,0,'Synthetic fixture generation: '+created.stderr);
+ const original=path.join(process.cwd(),'labs/demos/ai-mesh-20261117.json');
+ assert(fs.existsSync(original),'demo topology');
+ fs.copyFileSync(original,path.join(dir,'lab.json'));
  const proc=spawn('python3',['desktop.py','--server','--port','0','--state',path.join(dir,'lab.json'),'--ready-file',ready],{stdio:'ignore'});
  let browser;
  try{

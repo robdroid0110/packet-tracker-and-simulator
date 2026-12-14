@@ -1,0 +1,37 @@
+.pt-isolated-runtime {
+  padding: 8px 12px;
+  color: #102236;
+  background: #f7fafc;
+  font-size: 14px;
+}
+.pt-isolated-runtime details { margin: 8px 0; }
+.pt-isolated-runtime summary { cursor: pointer; }
+.pt-isolated-runtime h3 { margin: 12px 0 6px; }
+.pt-isolated-runtime form, .isolated-runtime-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+}
+.pt-isolated-runtime form { margin-top: 10px; }
+.isolated-runtime-field { display: grid; gap: 4px; max-width: 100%; }
+.pt-isolated-runtime button, .pt-isolated-runtime input, .pt-isolated-runtime select {
+  max-width: 100%;
+  padding: 4px 8px;
+  font: inherit;
+}
+.pt-isolated-runtime input {
+  width: min(185px, 100%);
+  border: 1px solid #8da4bb;
+  background: #fff;
+  color: #102236;
+}
+.isolated-runtime-table { overflow: auto; margin-bottom: 8px; border: 1px solid #d5dde5; border-radius: 6px; }
+.isolated-runtime-table table { width: 100%; border-collapse: collapse; }
+.isolated-runtime-table th, .isolated-runtime-table td {
+  padding: 7px 9px;
+  border-bottom: 1px solid #d5dde5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.isolated-runtime-table th { background: #e5edf5; }

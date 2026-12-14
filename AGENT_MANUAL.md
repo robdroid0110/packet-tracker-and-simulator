@@ -82,7 +82,7 @@ Batches may partially execute; inspect individual results and `executed`.
 Successful `/api/lab/import` commits now support undo/redo through the same
 command endpoint and retain the pre-import safety backup.
 
-See [feature coverage](HELP_COVERAGE.md) for original projects built and checked
+See [Mixed-network audit](SYSTEM_AUDIT.md) for original projects built and checked
 through these APIs, including deliberate outages and malformed requests.
 
 Area-aware OSPF can be configured with `ospf R1 enable 10.0.0.0/30 area 7` and inspected through `GET /api/ospf?device=R1` or `show ospf R1`. The [OSPF reference](OSPF_AREAS_REFERENCE.md) documents legacy compatibility, all commands and simulator limits.

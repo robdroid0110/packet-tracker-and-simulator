@@ -8,21 +8,16 @@ from pathlib import Path
 import json
 import sys
 import os
-from urllib.request import urlopen
 
-from PyQt6.QtCore import QTimer,QUrl
+from PyQt6.QtCore import QTimer,QUrl,Qt
 from PyQt6.QtWidgets import QApplication,QMainWindow
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWebEngineCore import QWebEnginePage
 
 BASE=os.environ.get("PTS_DESKTOP_ACTIVITY_URL", "http://127.0.0.1:8768")
-with urlopen(BASE + "/api/state",timeout=10) as response:
-    _original_state=json.load(response)
-EXPECTED_DEVICES=len(_original_state.get("devices", {}))
-EXPECTED_LINKS=len(_original_state.get("links", []))
-EXPECTED_PAGES=len((_original_state.get("activity") or {}).get("pages", []))
-if not (EXPECTED_DEVICES and EXPECTED_LINKS and EXPECTED_PAGES):
-    raise SystemExit("Native activity test requires a nonempty private activity lab")
+EXPECTED_DEVICES=int(os.environ.get("PTS_EXPECTED_DEVICES", "31"))
+EXPECTED_LINKS=int(os.environ.get("PTS_EXPECTED_LINKS", "41"))
+EXPECTED_PAGES=int(os.environ.get("PTS_EXPECTED_PAGES", "10"))
 OUTPUT=Path("/tmp/pts-native-export-test.pkt")
 SCREEN=Path("/tmp/pts-native-activity-test.png")
 VIEW=Path("/tmp/pts-native-activity-topology.png")
@@ -37,7 +32,18 @@ class TestPage(QWebEnginePage):
 app=QApplication(sys.argv[:1])
 window=QMainWindow()
 window.setWindowTitle("Packet Tracker Desktop Native Acceptance")
-view=QWebEngineView()
+popups=[]
+class PopupView(QWebEngineView):
+    def createWindow(self,kind):
+        child=PopupView();child.setWindowFlag(Qt.WindowType.Window,True)
+        child.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose,True)
+        child.resize(920,720);popups.append(child)
+        child.destroyed.connect(lambda:popups.remove(child) if child in popups else None)
+        child.page().windowCloseRequested.connect(child.close)
+        child.show();return child
+
+view=PopupView()
+view.settings().setAttribute(__import__('PyQt6.QtWebEngineCore',fromlist=['QWebEngineSettings']).QWebEngineSettings.WebAttribute.JavascriptCanOpenWindows,True)
 page=TestPage(view)
 view.setPage(page)
 window.setCentralWidget(view)
@@ -72,40 +78,68 @@ def begin_activity(result):
     print("NATIVE_DESKTOP_BOOT",result,flush=True)
     if not result or not result.get("nativeUi") or result.get("deviceCount")!=EXPECTED_DEVICES or result.get("linkCount")!=EXPECTED_LINKS or result.get("pageCount")!=EXPECTED_PAGES:
         return fail("desktop did not load the expected activity")
-    page.runJavaScript("window.PacketTrackerActivity.open();")
+    page.runJavaScript("window.PacketTrackerActivity.open({reset:true});")
     QTimer.singleShot(1200,verify_dialog)
 
+def activity_view():
+    return next((child for child in popups if child.url().path()=='/activity.html'),None)
+
 def verify_dialog():
-    evaluate("""({
-       open:document.querySelector('#ptActivity').open,
+    child=activity_view()
+    if child is None or child.parentWidget() is not None or child.windowModality()!=Qt.WindowModality.NonModal:
+        return fail("activity did not open in a separate native window")
+    child.page().runJavaScript("""({
        pageButtons:document.querySelectorAll('#ptActivityPages button').length,
        textLen:document.querySelector('#ptActivityText').textContent.length,
-       checkText:document.querySelector('#ptActivityCheckCount').textContent,
-       originalTextInjected:document.querySelector('#ptActivityText html')!==null,
-       canvasHeight:Math.round(document.querySelector('#workspace').getBoundingClientRect().height),
-      linkSignals:document.querySelectorAll('.diagram-signal').length,
-      signalUp:document.querySelectorAll('.diagram-signal[fill="#279550"]').length
+       originalTextInjected:document.querySelector('#ptActivityText').children.length!==0
     })""",activity_dialog_status)
 
 def activity_dialog_status(status):
-    print("NATIVE_ACTIVITY_DIALOG",status,flush=True)
-    if not status or not status.get("open") or status.get("pageButtons")!=EXPECTED_PAGES or status.get("textLen",0)<20 or status.get("originalTextInjected"):
-        return fail("native activity dialog or text safety not correct")
-    view.grab().save(str(SCREEN))
-    page.runJavaScript("""(() => {const el=document.querySelector('#ptActivityReview');
-       el.checked=true;el.dispatchEvent(new Event('change',{bubbles:true}));return true;})()""")
-    QTimer.singleShot(1000,verify_review)
+    print("NATIVE_ACTIVITY_WINDOW",status,flush=True)
+    if not status or status.get("pageButtons")!=EXPECTED_PAGES or status.get("textLen",0)<20 or status.get("originalTextInjected"):
+        return fail("native activity window or text safety not correct")
+    child=activity_view();child.grab().save(str(SCREEN))
+    child.page().runJavaScript("""(()=>{const el=document.querySelector('#ptActivityReview');if(!el.checked)el.click()})()""")
+    QTimer.singleShot(900,verify_review)
 
 def verify_review():
-    evaluate("""document.querySelector('#ptActivityReviewed').textContent""",reviewed)
+    activity_view().page().runJavaScript("document.querySelector('#ptActivityReview').checked",reviewed)
 
 def reviewed(status):
-    print("NATIVE_PROGRESS_REVIEWED",status,flush=True)
-    if "1 reviewed" not in (status or ""):return fail("activity page review did not persist")
-    page.runJavaScript("""(() => {const el=document.querySelector('#ptActivityReview');
-      el.checked=false;el.dispatchEvent(new Event('change',{bubbles:true}));
-      window.PacketTrackerActivity.close();return true;})()""")
-    QTimer.singleShot(550,check_layout)
+    if not status:return fail("activity page review did not persist")
+    activity_view().page().runJavaScript("document.querySelector('#ptActivityNext').click()")
+    QTimer.singleShot(150,hide_activity)
+
+def hide_activity():
+    activity_view().close()
+    QTimer.singleShot(250,reopen_activity)
+
+def reopen_activity():
+    page.runJavaScript("document.querySelector('#activityBtn').click()")
+    QTimer.singleShot(900,verify_reopen)
+
+def verify_reopen():
+    child=activity_view()
+    if child is None:return fail("activity did not reopen")
+    child.page().runJavaScript("""({
+      position:document.querySelector('#ptActivityPosition').textContent,
+      enabled:!document.querySelector('#ptActivityCheck').disabled
+    })""",reopened)
+
+def reopened(info):
+    if not info or not info.get("position","").startswith("Section 2") or not info.get("enabled"):
+        return fail("activity reopening did not preserve section")
+    activity_view().page().runJavaScript("document.querySelector('#ptActivityCheck').click()")
+    QTimer.singleShot(650,verify_check)
+
+def verify_check():
+    activity_view().page().runJavaScript("document.querySelector('#ptActivityStatus').textContent",checked)
+
+def checked(info):
+    if not (info or "").startswith("Checked current configuration"):
+        return fail("activity results check failed")
+    activity_view().close()
+    QTimer.singleShot(350,check_layout)
 
 def check_layout():
     window.resize(675,750)
@@ -157,4 +191,4 @@ view.setUrl(QUrl(BASE))
 QTimer.singleShot(30000,lambda:fail("native desktop acceptance timeout"))
 app.exec()
 if failures:raise SystemExit(2)
-print("PASS: native PyQt desktop activity instructions, review tracking, split-screen and .pkt Save",flush=True)
+print("PASS: native PyQt independent activity window, review tracking, reopen, compact layout and .pkt Save",flush=True)

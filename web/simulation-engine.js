@@ -60,7 +60,47 @@ scenarios.onchange=()=>run({action:'scenario_select',id:scenarios.value});
 by('scenarioNewBtn').onclick=()=>{const name=prompt('Scenario name','New Scenario');if(name)run({action:'scenario_add',name})};
 by('scenarioDeleteBtn').onclick=()=>run({action:'scenario_delete',id:state.simulation.active});
 document.querySelector('#scenarioPane .info-button').onclick=()=>{const s=state.simulation.scenarios[state.simulation.active];const description=prompt('Scenario description',s.description);if(description!==null)run({action:'scenario_edit',id:state.simulation.active,name:s.name,description})};
-let displaySignature='';
+let displaySignature='',markerEvent=null,markerAnimation=null,markerPosition=null;
+function drawPacketMarker(){
+ const hud=by('ptPacketEnvelope'),s=state.simulation,event=s?.last_event,work=by('workspace');
+ if(!hud||!work)return;
+ const logical=!window.PacketTrackerLogicalContext||window.PacketTrackerLogicalContext().mode==='logical';
+ const node=name=>[...document.querySelectorAll('#nodes .node')].find(n=>n.dataset.name===name&&n.style.display!=='none')?.querySelector('.device-icon');
+ const dest=event&&node(event.destination);
+ if(!event||s.mode!=='simulation'||!logical||!dest||!s.filters.includes(event.protocol)){
+  hud.hidden=true;markerAnimation?.cancel();markerAnimation=null;markerEvent=null;markerPosition=null;return;
+ }
+ const box=work.getBoundingClientRect(),center=icon=>{const r=icon.getBoundingClientRect();return {x:r.left-box.left+r.width*.75,y:r.top-box.top+r.height*.25}};
+ const to=center(dest),fromNode=node(event.source),from=fromNode?center(fromNode):to;
+ const id=[s.active,event.seq,event.source,event.destination,event.protocol].join(':');
+ const changed=id!==markerEvent;
+ const position=to.x+','+to.y;
+ hud.hidden=false;hud.classList.add('classic-pdu');
+ hud.style.left=to.x+'px';hud.style.top=to.y+'px';hud.style.setProperty('--pdu-color',/^#[0-9a-f]{6}$/i.test(event.color||'')?event.color:'#dc79b8');
+ hud.title=event.protocol+' · '+event.source+' → '+event.destination+' · '+event.detail;
+ hud.setAttribute('role','button');hud.setAttribute('aria-label','Inspect '+event.protocol+' PDU');hud.tabIndex=0;
+ hud.onclick=()=>inspect(event);hud.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(event)}};
+ if(changed){
+  markerAnimation?.cancel();markerAnimation=null;hud.replaceChildren();
+  const envelope=el('span');envelope.className='classic-pdu-envelope';envelope.setAttribute('aria-hidden','true');
+  if(catalog.canvas_art?.['packet-frame']){
+   const img=el('img');img.alt='';img.src='/assets/canvas-art/packet-frame.png';envelope.append(img);
+  }else{
+   envelope.innerHTML='<svg viewBox="0 0 22 16" aria-hidden="true"><path d="M1 1h20v14H1Z" fill="var(--pdu-color)" stroke="#222"/><path d="m1 1 10 8L21 1M1 15l7-7m13 7-7-7" fill="none" stroke="#222" stroke-width=".9"/></svg>';
+  }
+  hud.append(envelope);
+  if(event.ok===false){const mark=el('span','×');mark.className='classic-pdu-failed';mark.setAttribute('aria-hidden','true');hud.append(mark)}
+  const direct=state.links.some(l=>(l.a_device===event.source&&l.b_device===event.destination)||(l.b_device===event.source&&l.a_device===event.destination));
+  // Only animate a recorded hop between actual linked visible devices.
+  // No fabricated hops, no simulation action, no scheduler changes.
+  if(event.ok!==false&&direct&&fromNode&&event.source!==event.destination&&!document.body.classList.contains('pt-no-animation')&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&hud.animate){
+   const duration=Math.max(100,Math.min(500,600-Number(s.speed||55)*5));
+   markerAnimation=hud.animate([{transform:'translate('+(from.x-to.x)+'px,'+(from.y-to.y)+'px)'},{transform:'translate(0,0)'}],{duration,easing:'linear'});
+  }
+ }else if(markerPosition!==position){markerAnimation?.cancel();markerAnimation=null}
+ markerPosition=position;markerEvent=id;
+}
+
 function display(){
  const s=state.simulation;if(!s)return;
  simulationMode=s.mode==='simulation';
@@ -79,6 +119,7 @@ function display(){
  clockRunning=false;clockOffset=Math.round(s.master_time*1000);by('clock').textContent=formatClock(clockOffset);
  if(document.documentElement.classList.contains('pt-device-only'))return;
  const signature=JSON.stringify([s.mode,s.active,s.cursor,s.events.length,s.last_event?.seq,s.filters,s.speed,s.constant_delay,s.playing,s.pdus,s.scenarios]);
+ drawPacketMarker();
  if(signature===displaySignature)return;
  displaySignature=signature;
  scenarios.replaceChildren();for(const [id,scenario] of Object.entries(s.scenarios)){const option=el('option',scenario.name);option.value=id;scenarios.append(option)}scenarios.value=s.active;
@@ -101,8 +142,7 @@ function display(){
  document.querySelector('.sim-filter-summary').textContent=s.filters.length?'('+s.filters.join(', ')+')':'No protocols selected';
  const filters=document.querySelector('.sim-filters');filters.replaceChildren();
  for(const protocol of ['ARP','ICMP','TCP','UDP','DNS','HTTP','HTTPS','FTP','TFTP','SNMP','SSH','STP','OSPF','DHCP','RADIUS','TACACS','NTP','PTP','SYSLOG','CAPWAP','CIP','MODBUS','RIP','SMTP','POP3','IMAP','SFTP','TELNET','ICMPv6','DHCPv6']){const label=el('label'),check=el('input');check.type='checkbox';check.checked=s.filters.includes(protocol);check.onchange=()=>run({action:'preferences',filters:check.checked?[...s.filters,protocol]:s.filters.filter(p=>p!==protocol)});label.append(check,document.createTextNode(protocol));filters.append(label)}
- const hud=by('ptPacketEnvelope'),event=s.last_event;
- if(hud&&event&&simulationMode){const d=state.devices[event.destination];hud.hidden=!d;if(d){hud.style.left=(d.x+70)+'px';hud.style.top=(d.y+1)+'px';hud.textContent='✉ '+event.protocol;hud.style.color=event.color;hud.onclick=()=>inspect(event)}}
+
  if(constant)constant.checked=s.constant_delay;if(speed)speed.value=s.speed;speedFill();
 }
 const filterButtons=document.querySelectorAll('.sim-filter-actions button');
@@ -121,5 +161,5 @@ async function tick(){
  }catch(error){status(error.message)}finally{busy=false}
 }
 timer=setInterval(tick,300);window.addEventListener('beforeunload',()=>clearInterval(timer));
-window.PacketTrackerSimulation={act,inspect,editPdu,display};display();
+window.PacketTrackerSimulation={act,inspect,editPdu,display,refreshPacket:drawPacketMarker};display();
 })();

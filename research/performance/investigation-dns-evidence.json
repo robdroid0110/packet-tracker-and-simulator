@@ -1,0 +1,506 @@
+{
+  "sizes": {
+    "46": {
+      "links": 46,
+      "samples": [
+        {
+          "start_native": {
+            "wall_ms": 345.86,
+            "cpu_ms": 345.03
+          },
+          "start_capturing": {
+            "wall_ms": 355.62,
+            "cpu_ms": 354.65
+          },
+          "verify_denial": {
+            "wall_ms": 1.09,
+            "cpu_ms": 0.44
+          },
+          "verify_allowed": {
+            "wall_ms": 211.14,
+            "cpu_ms": 1.14
+          },
+          "worker_ms": 210.74,
+          "worker_cpu_ms": 147.19,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1720
+        },
+        {
+          "start_native": {
+            "wall_ms": 352.63,
+            "cpu_ms": 351.49
+          },
+          "start_capturing": {
+            "wall_ms": 345.84,
+            "cpu_ms": 345.04
+          },
+          "verify_denial": {
+            "wall_ms": 0.43,
+            "cpu_ms": 0.27
+          },
+          "verify_allowed": {
+            "wall_ms": 187.22,
+            "cpu_ms": 0.85
+          },
+          "worker_ms": 186.87,
+          "worker_cpu_ms": 129.65,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1720
+        },
+        {
+          "start_native": {
+            "wall_ms": 363.34,
+            "cpu_ms": 362.26
+          },
+          "start_capturing": {
+            "wall_ms": 346.33,
+            "cpu_ms": 345.27
+          },
+          "verify_denial": {
+            "wall_ms": 0.82,
+            "cpu_ms": 0.3
+          },
+          "verify_allowed": {
+            "wall_ms": 191.68,
+            "cpu_ms": 0.89
+          },
+          "worker_ms": 191.3,
+          "worker_cpu_ms": 137.66,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1719
+        },
+        {
+          "start_native": {
+            "wall_ms": 350.1,
+            "cpu_ms": 349.07
+          },
+          "start_capturing": {
+            "wall_ms": 347.0,
+            "cpu_ms": 346.2
+          },
+          "verify_denial": {
+            "wall_ms": 1.04,
+            "cpu_ms": 0.3
+          },
+          "verify_allowed": {
+            "wall_ms": 195.77,
+            "cpu_ms": 0.89
+          },
+          "worker_ms": 195.39,
+          "worker_cpu_ms": 136.9,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1719
+        },
+        {
+          "start_native": {
+            "wall_ms": 354.12,
+            "cpu_ms": 353.15
+          },
+          "start_capturing": {
+            "wall_ms": 347.29,
+            "cpu_ms": 346.47
+          },
+          "verify_denial": {
+            "wall_ms": 0.5,
+            "cpu_ms": 0.29
+          },
+          "verify_allowed": {
+            "wall_ms": 205.37,
+            "cpu_ms": 0.96
+          },
+          "worker_ms": 205.01,
+          "worker_cpu_ms": 134.39,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1720
+        }
+      ]
+    },
+    "75": {
+      "links": 75,
+      "samples": [
+        {
+          "start_native": {
+            "wall_ms": 358.75,
+            "cpu_ms": 357.8
+          },
+          "start_capturing": {
+            "wall_ms": 356.22,
+            "cpu_ms": 355.33
+          },
+          "verify_denial": {
+            "wall_ms": 0.9,
+            "cpu_ms": 0.3
+          },
+          "verify_allowed": {
+            "wall_ms": 219.44,
+            "cpu_ms": 1.11
+          },
+          "worker_ms": 218.97,
+          "worker_cpu_ms": 148.04,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1720
+        },
+        {
+          "start_native": {
+            "wall_ms": 367.14,
+            "cpu_ms": 365.73
+          },
+          "start_capturing": {
+            "wall_ms": 357.03,
+            "cpu_ms": 356.05
+          },
+          "verify_denial": {
+            "wall_ms": 0.97,
+            "cpu_ms": 0.31
+          },
+          "verify_allowed": {
+            "wall_ms": 198.79,
+            "cpu_ms": 0.81
+          },
+          "worker_ms": 198.42,
+          "worker_cpu_ms": 140.84,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1720
+        },
+        {
+          "start_native": {
+            "wall_ms": 365.32,
+            "cpu_ms": 364.27
+          },
+          "start_capturing": {
+            "wall_ms": 363.28,
+            "cpu_ms": 362.12
+          },
+          "verify_denial": {
+            "wall_ms": 0.83,
+            "cpu_ms": 0.3
+          },
+          "verify_allowed": {
+            "wall_ms": 192.31,
+            "cpu_ms": 0.75
+          },
+          "worker_ms": 191.9,
+          "worker_cpu_ms": 146.62,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1719
+        },
+        {
+          "start_native": {
+            "wall_ms": 355.42,
+            "cpu_ms": 354.38
+          },
+          "start_capturing": {
+            "wall_ms": 356.31,
+            "cpu_ms": 355.35
+          },
+          "verify_denial": {
+            "wall_ms": 0.83,
+            "cpu_ms": 0.3
+          },
+          "verify_allowed": {
+            "wall_ms": 210.68,
+            "cpu_ms": 0.99
+          },
+          "worker_ms": 210.33,
+          "worker_cpu_ms": 142.55,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1720
+        },
+        {
+          "start_native": {
+            "wall_ms": 356.87,
+            "cpu_ms": 355.97
+          },
+          "start_capturing": {
+            "wall_ms": 356.57,
+            "cpu_ms": 355.78
+          },
+          "verify_denial": {
+            "wall_ms": 1.05,
+            "cpu_ms": 0.32
+          },
+          "verify_allowed": {
+            "wall_ms": 197.29,
+            "cpu_ms": 0.92
+          },
+          "worker_ms": 196.9,
+          "worker_cpu_ms": 146.61,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1719
+        }
+      ]
+    },
+    "100": {
+      "links": 100,
+      "samples": [
+        {
+          "start_native": {
+            "wall_ms": 360.95,
+            "cpu_ms": 360.14
+          },
+          "start_capturing": {
+            "wall_ms": 367.43,
+            "cpu_ms": 366.53
+          },
+          "verify_denial": {
+            "wall_ms": 0.92,
+            "cpu_ms": 0.3
+          },
+          "verify_allowed": {
+            "wall_ms": 191.02,
+            "cpu_ms": 0.88
+          },
+          "worker_ms": 190.67,
+          "worker_cpu_ms": 147.74,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1720
+        },
+        {
+          "start_native": {
+            "wall_ms": 387.91,
+            "cpu_ms": 386.59
+          },
+          "start_capturing": {
+            "wall_ms": 362.74,
+            "cpu_ms": 361.83
+          },
+          "verify_denial": {
+            "wall_ms": 0.99,
+            "cpu_ms": 0.3
+          },
+          "verify_allowed": {
+            "wall_ms": 223.33,
+            "cpu_ms": 0.96
+          },
+          "worker_ms": 222.98,
+          "worker_cpu_ms": 152.68,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1720
+        },
+        {
+          "start_native": {
+            "wall_ms": 375.57,
+            "cpu_ms": 374.23
+          },
+          "start_capturing": {
+            "wall_ms": 366.35,
+            "cpu_ms": 365.41
+          },
+          "verify_denial": {
+            "wall_ms": 0.63,
+            "cpu_ms": 0.28
+          },
+          "verify_allowed": {
+            "wall_ms": 199.77,
+            "cpu_ms": 1.13
+          },
+          "worker_ms": 199.34,
+          "worker_cpu_ms": 145.64,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1720
+        },
+        {
+          "start_native": {
+            "wall_ms": 371.08,
+            "cpu_ms": 369.94
+          },
+          "start_capturing": {
+            "wall_ms": 365.75,
+            "cpu_ms": 364.65
+          },
+          "verify_denial": {
+            "wall_ms": 0.5,
+            "cpu_ms": 0.28
+          },
+          "verify_allowed": {
+            "wall_ms": 205.98,
+            "cpu_ms": 1.07
+          },
+          "worker_ms": 205.59,
+          "worker_cpu_ms": 137.78,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1719
+        },
+        {
+          "start_native": {
+            "wall_ms": 371.28,
+            "cpu_ms": 370.23
+          },
+          "start_capturing": {
+            "wall_ms": 364.6,
+            "cpu_ms": 363.59
+          },
+          "verify_denial": {
+            "wall_ms": 0.86,
+            "cpu_ms": 0.3
+          },
+          "verify_allowed": {
+            "wall_ms": 213.38,
+            "cpu_ms": 1.06
+          },
+          "worker_ms": 213.0,
+          "worker_cpu_ms": 154.75,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1719
+        }
+      ]
+    },
+    "200": {
+      "links": 200,
+      "samples": [
+        {
+          "start_native": {
+            "wall_ms": 371.53,
+            "cpu_ms": 370.55
+          },
+          "start_capturing": {
+            "wall_ms": 374.16,
+            "cpu_ms": 373.13
+          },
+          "verify_denial": {
+            "wall_ms": 0.39,
+            "cpu_ms": 0.28
+          },
+          "verify_allowed": {
+            "wall_ms": 188.19,
+            "cpu_ms": 0.89
+          },
+          "worker_ms": 187.82,
+          "worker_cpu_ms": 137.96,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1720
+        },
+        {
+          "start_native": {
+            "wall_ms": 383.41,
+            "cpu_ms": 382.17
+          },
+          "start_capturing": {
+            "wall_ms": 374.86,
+            "cpu_ms": 373.83
+          },
+          "verify_denial": {
+            "wall_ms": 0.4,
+            "cpu_ms": 0.25
+          },
+          "verify_allowed": {
+            "wall_ms": 193.43,
+            "cpu_ms": 0.86
+          },
+          "worker_ms": 193.1,
+          "worker_cpu_ms": 146.03,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1719
+        },
+        {
+          "start_native": {
+            "wall_ms": 389.55,
+            "cpu_ms": 388.4
+          },
+          "start_capturing": {
+            "wall_ms": 381.06,
+            "cpu_ms": 380.04
+          },
+          "verify_denial": {
+            "wall_ms": 0.75,
+            "cpu_ms": 0.29
+          },
+          "verify_allowed": {
+            "wall_ms": 215.83,
+            "cpu_ms": 1.2
+          },
+          "worker_ms": 215.37,
+          "worker_cpu_ms": 152.27,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1719
+        },
+        {
+          "start_native": {
+            "wall_ms": 386.05,
+            "cpu_ms": 384.92
+          },
+          "start_capturing": {
+            "wall_ms": 373.13,
+            "cpu_ms": 372.21
+          },
+          "verify_denial": {
+            "wall_ms": 1.03,
+            "cpu_ms": 0.31
+          },
+          "verify_allowed": {
+            "wall_ms": 213.76,
+            "cpu_ms": 1.22
+          },
+          "worker_ms": 213.31,
+          "worker_cpu_ms": 144.39,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1720
+        },
+        {
+          "start_native": {
+            "wall_ms": 387.67,
+            "cpu_ms": 386.47
+          },
+          "start_capturing": {
+            "wall_ms": 375.08,
+            "cpu_ms": 374.08
+          },
+          "verify_denial": {
+            "wall_ms": 1.05,
+            "cpu_ms": 0.31
+          },
+          "verify_allowed": {
+            "wall_ms": 216.32,
+            "cpu_ms": 1.05
+          },
+          "worker_ms": 215.93,
+          "worker_cpu_ms": 144.45,
+          "initial_inputs": 10,
+          "initial_input_json_bytes": 5470,
+          "capture_bytes": 296,
+          "retained_evidence_json_bytes": 1718
+        }
+      ]
+    }
+  },
+  "driver_peak_rss_kib": 44908,
+  "largest_supported_case_verified": 75
+}

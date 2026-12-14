@@ -1,0 +1,163 @@
+{
+  "viewport": [
+    1440,
+    900
+  ],
+  "runs": [
+    {
+      "devices": 50,
+      "links": 50,
+      "cached_full_render_ms": [
+        8.9,
+        8.6,
+        8.6,
+        8.2,
+        8.7,
+        8.3
+      ],
+      "changed_geometry_only_ms": [
+        5.5,
+        5.9,
+        5.7,
+        5.1,
+        5.2,
+        5
+      ],
+      "incident_drag_ms": [
+        0.4,
+        0.1,
+        0.1,
+        0.1,
+        0.1,
+        0.1
+      ],
+      "js_heap_bytes": 5540394,
+      "server_ready_ms": 102.53,
+      "canvas_ready_ms": 276.66
+    },
+    {
+      "devices": 100,
+      "links": 100,
+      "cached_full_render_ms": [
+        16.2,
+        30.8,
+        17.2,
+        14.9,
+        14.6,
+        15.3
+      ],
+      "changed_geometry_only_ms": [
+        10.2,
+        10.6,
+        9.9,
+        10.4,
+        10.2,
+        10.6
+      ],
+      "incident_drag_ms": [
+        0.6,
+        0.3,
+        0.2,
+        0.2,
+        0.2,
+        0.2
+      ],
+      "js_heap_bytes": 6446909,
+      "server_ready_ms": 103.62,
+      "canvas_ready_ms": 289.82
+    },
+    {
+      "devices": 200,
+      "links": 200,
+      "cached_full_render_ms": [
+        31,
+        29.2,
+        29.3,
+        28.4,
+        28.6,
+        31.6
+      ],
+      "changed_geometry_only_ms": [
+        21.3,
+        21.4,
+        29.8,
+        22.2,
+        19.7,
+        19.5
+      ],
+      "incident_drag_ms": [
+        0.7,
+        0.4,
+        0.2,
+        0.2,
+        0.3,
+        0.2
+      ],
+      "js_heap_bytes": 8858726,
+      "server_ready_ms": 151.68,
+      "canvas_ready_ms": 382.75
+    },
+    {
+      "devices": 500,
+      "links": 500,
+      "cached_full_render_ms": [
+        93.3,
+        74.4,
+        75.4,
+        79.6,
+        81.7,
+        81.7
+      ],
+      "changed_geometry_only_ms": [
+        62.8,
+        64.3,
+        61,
+        78.7,
+        60.7,
+        55
+      ],
+      "incident_drag_ms": [
+        0.8,
+        0.4,
+        0.4,
+        0.4,
+        0.3,
+        0.4
+      ],
+      "js_heap_bytes": 13801735,
+      "server_ready_ms": 203.61,
+      "canvas_ready_ms": 675.55
+    },
+    {
+      "devices": 1000,
+      "links": 1000,
+      "cached_full_render_ms": [
+        195.4,
+        187,
+        182.4,
+        152.4,
+        179.3,
+        144.5
+      ],
+      "changed_geometry_only_ms": [
+        139.9,
+        107.7,
+        111.4,
+        123.8,
+        121.4,
+        111.6
+      ],
+      "incident_drag_ms": [
+        1.4,
+        0.6,
+        0.6,
+        0.6,
+        0.6,
+        0.5
+      ],
+      "js_heap_bytes": 19947518,
+      "server_ready_ms": 303.26,
+      "canvas_ready_ms": 1527.2
+    }
+  ]
+}

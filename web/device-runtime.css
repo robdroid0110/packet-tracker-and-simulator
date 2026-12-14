@@ -1,0 +1,14 @@
+.pt-runtime-panel{padding:14px;color:#102236;background:#f7fafc;font-size:14px}
+.pt-runtime-panel header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pt-runtime-panel h2,.pt-runtime-panel h3{margin:0 0 8px}
+.pt-runtime-panel section,.pt-runtime-panel details{margin:14px 0}
+.pt-runtime-panel .runtime-table{overflow:auto;max-height:360px;border:1px solid #d5dde5;border-radius:6px}
+.pt-runtime-panel table{width:100%;border-collapse:collapse}
+.pt-runtime-panel th,.pt-runtime-panel td{text-align:left;padding:7px 9px;border-bottom:1px solid #d5dde5}
+.pt-runtime-panel th{background:#e5edf5;position:sticky;top:0}
+.pt-runtime-panel td{overflow-wrap:anywhere}
+.pt-runtime-panel .runtime-actions,.pt-runtime-panel form{display:flex;flex-wrap:wrap;gap:6px;align-items:end}
+.pt-runtime-panel form{margin-top:10px}
+.pt-runtime-panel form label{display:grid;gap:4px;max-width:100%}
+.pt-runtime-panel button,.pt-runtime-panel input{font:inherit;padding:4px 8px}
+.pt-runtime-panel input{width:min(185px,100%);border:1px solid #8da4bb;background:#fff;color:#102236}

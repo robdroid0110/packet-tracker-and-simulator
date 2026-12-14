@@ -1,0 +1,108 @@
+/* Neutral application chrome. Keep topology colours, device art, terminal
+   colour preferences, and semantic network status indicators intact. */
+:root{--nav:#202020;--nav2:#303030;--accent:#888;--dock-panel:#202020;--dock-button:#303030;--dock-edge:#4c4c4c}
+#menuBar,.toolbar,#workspaceTabs,#timeStrip,#statusBar,#bottomDock{
+ background:#171717;border-color:#444;color:#f4f4f4;box-shadow:none;text-shadow:none
+}
+#mainToolbar,#toolRail,#statusBar,#timeStrip{border-radius:5px}
+#menuBar .menu-item,#menuBar .app-title,#workspaceTabs .coordinates,#workspaceTabs .workspace-right .crumb,#workspaceTabs .workspace-right .pt-nav-text{color:#eee}
+#menuBar .menu-item:hover{background:#393939}
+#menuBar #health{color:#83d6a2}
+#mainToolbar button,#toolRail button,#workspaceTabs .workspace-right button,#ptWorkspaceListButton,#mainToolbar #activityBtn,#mainToolbar #savePktBtn{
+ background:#292929;color:#f5f5f5;border-color:#505050;box-shadow:none;border-radius:5px
+}
+#mainToolbar .agent-shell-button{background:#333!important;border-color:#888!important;color:#fff;box-shadow:none}
+#mainToolbar button:hover:not(:disabled),#toolRail button:hover:not(:disabled),#workspaceTabs button:hover:not(:disabled){background:#424242;border-color:#a0a0a0}
+#mainToolbar .sep,#toolRail .sep{background:#505050}
+#toolRail button.active,#workspaceTabs .workspace-tab.active,#mainToolbar #activityBtn[aria-expanded="true"]{
+ background:#efefef;color:#171717;border-color:#fff;box-shadow:none
+}
+#workspaceTabs .workspace-tab{background:#303030;border-color:#666;box-shadow:none;border-radius:5px;color:#eee}
+#workspaceTabs .workspace-tab.active{background:#eee;color:#181818;border-color:#fff}
+#mainToolbar button:focus-visible,#toolRail button:focus-visible,#menuBar button:focus-visible,#workspaceTabs button:focus-visible{outline-color:#fff!important}
+#mainToolbar img,#toolRail img,#workspaceTabs img{filter:grayscale(1)}
+#workspaceTabs .workspace-right button img,#mainToolbar .tb-icon.svg{filter:brightness(0) invert(1)}
+#toolRail button.active img{filter:grayscale(1) brightness(.35)}
+/* Only the outer edge and scrollbar chrome, never the canvas background,
+   canvas SVG, node art, overlays or packet/link colours. */
+#workspace{border-color:#686868}
+#workspace .workspace-scrollbar{background:#272727;scrollbar-color:#858585 #272727}
+#bottomDock,#paletteRow,#deviceTray,#subtypes,#pduPane{scrollbar-color:#818181 #252525}
+#categoryColumn,#subPalette,#scenarioPane,#pduPane{background:#202020;color:#f0f0f0;border-color:#4c4c4c;box-shadow:none;border-radius:6px}
+#mainCategories .category,#subtypes .subtype,#deviceTray .palette-device,#scenarioPane button,#scenarioPane select{
+ background:#303030;border-color:#555;color:#f1f1f1;box-shadow:none;border-radius:5px
+}
+#mainCategories .category.active,#subtypes .subtype.active,#deviceTray .palette-device.selected{
+ background:#565656;border-color:#e6e6e6;color:#fff;box-shadow:none
+}
+#paletteSearch{background:#111;color:#f5f5f5;border-color:#666;box-shadow:none;border-radius:5px}
+#paletteSearch::placeholder{color:#b5b5b5}
+#deviceTray .pt-fallback-icon,#deviceTray .empty-small,#paletteStatus,#paletteRow .column-splitter span,#scenarioPane .info-button{color:#ddd}
+#paletteRow .column-splitter::before{background:#666}
+#paletteRow .column-splitter:hover::before{background:#bbb}
+#scenarioPane .scenario-actions #scenarioNewBtn,#scenarioPane .pdu-toggle{border-color:#777;box-shadow:none}
+#pduPane .pdu-header,#pduPane .pdu-row,#pduPane #eventList{color:#eee;border-color:#494949}
+#pduPane .pdu-header{background:#333}
+#pduPane .pdu-header span,#pduPane .pdu-row>span,#pduPane .pdu-row>button{border-color:#494949}
+#pduPane .pdu-row>button{background:#343434;color:#eee;border-color:#555}
+#pduPane .empty-small,#pduPane #eventList:empty::before{color:#bdbdbd}
+#paletteRow button:hover:not(:disabled),#pduPane button:hover:not(:disabled){background:#454545;border-color:#aaa}
+#paletteRow button:focus-visible,#paletteSearch:focus-visible,#scenarioPane select:focus-visible,#pduPane button:focus-visible{outline-color:#fff!important}
+#paletteRow::-webkit-scrollbar-track,#deviceTray::-webkit-scrollbar-track,#subtypes::-webkit-scrollbar-track,#pduPane::-webkit-scrollbar-track{background:#242424}
+#paletteRow::-webkit-scrollbar-thumb,#deviceTray::-webkit-scrollbar-thumb,#subtypes::-webkit-scrollbar-thumb,#pduPane::-webkit-scrollbar-thumb{background:#818181;border-color:#242424}
+#statusText{border-color:#555}
+#timeStrip button,#timeStrip .pt-time-extra button{background:#2d2d2d;color:#f4f4f4;border-color:#555;box-shadow:none;border-radius:5px}
+#timeStrip button:hover:not(:disabled){background:#454545;border-color:#aaa}
+#timeStrip .play-controls .clock-column{background:#101010;color:#bbb;box-shadow:none}
+#timeStrip #clock,#timeStrip #playBtn,#timeStrip .play-controls .round-control,#timeStrip .pt-time-extra .control-icon{color:#eee;text-shadow:none}
+#timeStrip .pt-time-extra,#timeStrip .mode-toggle{border-color:#555}
+#timeStrip .mode-toggle button.active{background:#ededed;color:#181818;border-color:#fff;box-shadow:none;text-shadow:none}
+#timeStrip button:focus-visible{outline-color:#fff!important}
+#simulationPanel{background:#202020;color:#eee;border-color:#666;box-shadow:0 2px 8px #0003;scrollbar-color:#888 #252525}
+#simulationPanel .control-icon,#simulationPanel .sim-panel-title,#simulationPanel .sim-play-controls .control-icon{color:#eee}
+#simulationPanel button,#simulationPanel #resetSimulationBtn,#simulationPanel .sim-play-controls button,#simulationPanel #simLegendBtn{background:#333;color:#eee;border-color:#666;box-shadow:none}
+#simulationPanel button:hover:not(:disabled){background:#454545;border-color:#aaa}
+#simulationPanel .sim-event-section,#simulationPanel .sim-play-section,#simulationPanel .sim-filter-section{background:#242424;border-color:#555;box-shadow:none}
+#simulationPanel .sim-event-title,#simulationPanel .sim-play-title,#simulationPanel .sim-filter-title,#simulationPanel .sim-event-head{background:#303030;color:#eee;border-color:#555}
+#simulationPanel .sim-event-head span,#simulationPanel .sim-event-row span,#simulationPanel .sim-event-row{border-bottom-color:#555;color:#eee}
+#simulationPanel .sim-event-row{background:#252525}
+#simulationPanel .sim-empty,#simulationPanel .sim-filter-summary,#simulationPanel .sim-reset-row label,#simulationPanel .sim-filters label{color:#ddd}
+#simulationPanel .sim-filters{background:#1a1a1a;border-color:#555}
+#simulationPanel .sim-filters label{border-color:#555}
+#simulationPanel input[type=checkbox]{accent-color:#aaa}
+#simulationPanel .sim-speed{background:linear-gradient(to right,#ccc var(--sim-speed-progress,55%),#555 var(--sim-speed-progress,55%));border-color:#777;accent-color:#aaa}
+#simulationPanel .sim-speed::-webkit-slider-thumb{background:#666;border-color:#eee;box-shadow:none}
+#simulationPanel .sim-speed::-moz-range-thumb{background:#666;border-color:#eee}
+#simulationPanel button:focus-visible,#simulationPanel input:focus-visible{outline-color:#fff!important}
+.cyber-range-dialog{background:#f6f6f6;color:#202020;border-color:#888}
+.cyber-range-dialog::backdrop{background:#0008}
+.cyber-range-dialog pre,.soc-table-wrap th{background:#e8e8e8;color:#222}
+.cyber-range-dialog button,.cyber-range-dialog select,.cyber-range-dialog input,.cyber-range-dialog textarea{background:#fff;color:#222;border:1px solid #aaa;border-radius:4px}
+#ptDeviceEngine{background:#f7f7f7;color:#222;border-color:#777}
+.pt-activity-window{background:#f4f4f4;color:#252525}
+.pt-activity-window .pt-activity-header{background:#1c1c1c;color:#fff}
+.pt-activity-window .pt-eyebrow,.pt-activity-window .pt-activity-header small{color:#c4c4c4}
+.pt-activity-window #ptActivityClose{background:#333;color:#fff;border-color:#777}
+.pt-activity-window .pt-activity-counts{border-color:#d2d2d2}
+.pt-activity-window .pt-activity-counts small,.pt-activity-window .pt-reading-label,.pt-activity-window #ptActivityCaution{color:#666}
+.pt-activity-window .pt-activity-counts strong,.pt-activity-window #ptActivityHeading{color:#222}
+.pt-activity-window #ptActivityMeter{accent-color:#555}
+.pt-activity-window #ptActivityPages{background:#ededed;border-color:#d2d2d2}
+.pt-activity-window #ptActivityPages button{color:#333}
+.pt-activity-window #ptActivityPages button:hover{background:#dedede}
+.pt-activity-window #ptActivityPages button.active{background:#fff;border-color:#888;color:#111;box-shadow:inset 3px 0 #555}
+.pt-activity-window #ptActivityText{background:#fafafa;color:#222;border-color:#d2d2d2}
+.pt-activity-window .pt-activity-reviewed{color:#444}
+.pt-activity-window .pt-activity-reviewed input{accent-color:#555}
+.pt-activity-window .pt-activity-actions button{background:#f5f5f5;color:#222;border-color:#aaa}
+.pt-activity-window #ptActivityCheck{background:#222;color:#fff;border-color:#222}
+.pt-activity-window button:focus-visible,.pt-activity-window input:focus-visible,.pt-activity-window #ptActivityText:focus-visible{outline-color:#555}
+@media(forced-colors:active){#menuBar,.toolbar,#workspaceTabs,#timeStrip,#statusBar,#bottomDock,#categoryColumn,#subPalette,#scenarioPane,#pduPane,#simulationPanel{background:Canvas;color:CanvasText;border-color:CanvasText}#mainToolbar button,#toolRail button,#workspaceTabs button,#timeStrip button,#simulationPanel button{background:ButtonFace;color:ButtonText;border-color:ButtonText}}
+
+/* Secondary menus and device chrome; leave device-specific content intact. */
+.pt-options-menu button:hover,.pt-options-menu button:focus,.pt-context-menu button:hover:not(:disabled){background:#ddd}
+.dialog-tabs button.active{border-bottom-color:#444}
+#diagramOptions{background:#222;color:#eee;border-color:#666}
+#diagramOptions button{background:#333;color:#fff;border-color:#777}
+#diagramOptions .diagram-group-row{border-color:#555}
+#shellPane{background:#151515;color:#eee}

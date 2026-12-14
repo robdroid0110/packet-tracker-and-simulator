@@ -1,0 +1,147 @@
+{
+  "platform": "Linux-7.2.15-arch1-1-x86_64-with-glibc2.44",
+  "python": "3.14.10",
+  "devices": 46,
+  "links": 46,
+  "note": "Direct HTTP on loopback with an isolated autosave, no GUI. Linux VmRSS and CPU scheduler ticks measured over one second of idle time. Separate client and child peak RSS marks cannot be added as an instantaneous total.",
+  "idle": [
+    {
+      "enabled": false,
+      "startup_ms": 102.424,
+      "rss_mib": 30.902,
+      "idle_cpu_ticks": 0,
+      "child_processes": 0
+    },
+    {
+      "enabled": true,
+      "startup_ms": 112.661,
+      "rss_mib": 31.004,
+      "idle_cpu_ticks": 0,
+      "child_processes": 0
+    },
+    {
+      "enabled": false,
+      "startup_ms": 102.408,
+      "rss_mib": 31.0,
+      "idle_cpu_ticks": 0,
+      "child_processes": 0
+    },
+    {
+      "enabled": true,
+      "startup_ms": 108.744,
+      "rss_mib": 31.031,
+      "idle_cpu_ticks": 0,
+      "child_processes": 0
+    },
+    {
+      "enabled": false,
+      "startup_ms": 107.611,
+      "rss_mib": 30.988,
+      "idle_cpu_ticks": 0,
+      "child_processes": 0
+    },
+    {
+      "enabled": true,
+      "startup_ms": 102.677,
+      "rss_mib": 31.078,
+      "idle_cpu_ticks": 0,
+      "child_processes": 0
+    }
+  ],
+  "allowed": [
+    {
+      "http_ms": 388.954,
+      "child_processes_after": 0,
+      "elapsed_ms": 372.49,
+      "cpu_ms": 149.49,
+      "client_peak_rss_kib": 20664,
+      "child_peak_rss_kib": 20668,
+      "capture_bytes": 1268
+    },
+    {
+      "http_ms": 311.668,
+      "child_processes_after": 0,
+      "elapsed_ms": 291.74,
+      "cpu_ms": 143.16,
+      "client_peak_rss_kib": 20568,
+      "child_peak_rss_kib": 20928,
+      "capture_bytes": 1268
+    },
+    {
+      "http_ms": 313.699,
+      "child_processes_after": 0,
+      "elapsed_ms": 298.11,
+      "cpu_ms": 148.85,
+      "client_peak_rss_kib": 20416,
+      "child_peak_rss_kib": 21324,
+      "capture_bytes": 1268
+    },
+    {
+      "http_ms": 583.552,
+      "child_processes_after": 0,
+      "elapsed_ms": 567.4,
+      "cpu_ms": 145.45,
+      "client_peak_rss_kib": 20848,
+      "child_peak_rss_kib": 20640,
+      "capture_bytes": 1268
+    },
+    {
+      "http_ms": 322.38,
+      "child_processes_after": 0,
+      "elapsed_ms": 306.7,
+      "cpu_ms": 144.72,
+      "client_peak_rss_kib": 20632,
+      "child_peak_rss_kib": 21072,
+      "capture_bytes": 1268
+    }
+  ],
+  "denied": [
+    {
+      "http_ms": 14.844,
+      "child_processes_after": 0
+    },
+    {
+      "http_ms": 13.604,
+      "child_processes_after": 0
+    },
+    {
+      "http_ms": 13.902,
+      "child_processes_after": 0
+    },
+    {
+      "http_ms": 15.619,
+      "child_processes_after": 0
+    },
+    {
+      "http_ms": 14.356,
+      "child_processes_after": 0
+    }
+  ],
+  "median": {
+    "allowed": {
+      "http_ms": 322.38,
+      "child_processes_after": 0,
+      "elapsed_ms": 306.7,
+      "cpu_ms": 145.45,
+      "client_peak_rss_kib": 20632,
+      "child_peak_rss_kib": 20928,
+      "capture_bytes": 1268
+    },
+    "denied": {
+      "http_ms": 14.356,
+      "child_processes_after": 0
+    },
+    "idle_disabled": {
+      "startup_ms": 102.424,
+      "rss_mib": 30.988,
+      "idle_cpu_ticks": 0,
+      "child_processes": 0
+    },
+    "idle_enabled": {
+      "startup_ms": 108.744,
+      "rss_mib": 31.031,
+      "idle_cpu_ticks": 0,
+      "child_processes": 0
+    }
+  }
+}

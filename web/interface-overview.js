@@ -601,8 +601,9 @@ function moveClusterObject(){
 function renderClusters(){
  art.innerHTML='';
  if(mode==='physical')return;
+ const visibleClusters=state.clusters?Object.values(state.clusters):clusters;
  const membership=new Map();
- for(const c of clusters)for(const d of c.devices)membership.set(d,c.id);
+ for(const c of visibleClusters)for(const d of c.devices)membership.set(d,c.id);
  const currentId=currentCluster?.id||null;
  const showDevice=name=>currentId ? membership.get(name)===currentId : !membership.has(name);
  document.querySelectorAll('#nodes .node').forEach(n=>{
@@ -615,7 +616,7 @@ function renderClusters(){
   const labels=get('wires').querySelectorAll('text:not(.diagram-label)');
   if(labels[i])labels[i].style.display=show?'':'none';
  });
- const children=clusters.filter(c=>(c.parent||null)===currentId);
+ const children=visibleClusters.filter(c=>(c.parent||null)===currentId);
  children.forEach((c,i)=>{
   const card=elem('div','pt-cluster-card');
   card.dataset.clusterId=c.id;
@@ -693,7 +694,7 @@ function toggleViewport(){
  view.hidden=!view.hidden;
  if(!view.hidden)window.PacketTrackerWorkspace?.updateViewport?.();
 }
-function refresh(){
+function refresh(reuseLogicalCanvas=false){
  if(state?.clusters){
   clusters=Object.values(state.clusters);
   if(currentCluster)currentCluster=clusters.find(c=>c.id===currentCluster.id)||null;
@@ -703,7 +704,7 @@ function refresh(){
   if(currentLocation&&!state.physical_locations[currentLocation])currentLocation=null;
  }
  updateNav();renderPhysicalWorkspace();
- if(mode==='logical'){renderTopology();renderClusters();}
+ if(mode==='logical')renderTopology({reuseLogicalCanvas});
 }
 const previousTopology=renderTopology;
 renderTopology=function(){
@@ -884,8 +885,8 @@ document.addEventListener('keydown',e=>{
  }
 });
 const originalInitState=fetchState;
-fetchState=async function(){await originalInitState();refresh();renderPduWindow()};
+fetchState=async function(){await originalInitState();refresh(true);renderPduWindow()};
 const originalCommand=command;
-command=async function(cmd,echo=true){const result=await originalCommand(cmd,echo);if(result?.ok)refresh();return result;};
+command=async function(cmd,echo=true){const result=await originalCommand(cmd,echo);if(result?.ok)refresh(true);return result;};
 refresh();renderPduWindow();
 })();

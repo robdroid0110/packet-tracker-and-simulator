@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass, field, asdict
 from copy import deepcopy
 from contextlib import contextmanager
@@ -13,6 +14,7 @@ import math
 import random
 import re
 from typing import Dict, Iterable, List, Optional, Set, Tuple
+from . import forwarding_evidence
 from .modules import MODULE_TYPES, slots_for, interfaces_for
 
 
@@ -127,6 +129,7 @@ class Device:
     dns_records: Dict[str, str] = field(default_factory=dict)
     modules: Dict[str, str] = field(default_factory=dict)  # limited simulated PT expansion slots
     config: Dict[str,dict] = field(default_factory=dict)
+    runtime: Optional[dict] = None
     http_enabled: bool = True
     http_pages: Dict[str, str] = field(default_factory=lambda: {"/": "<h1>Packet Tracker and Simulator</h1><p>Welcome to the simulated Web Server.</p>"})
 
@@ -147,6 +150,27 @@ class LabError(RuntimeError):
     pass
 
 
+class HttpTransitError(LabError):
+    def __init__(self, address: str, reason: dict):
+        super().__init__("Web Server Unreachable")
+        self.address = address
+        self.reason = reason
+
+    def result(self):
+        return {"ok": False, "error": str(self), "resolved_ip": self.address, "reason": self.reason}
+
+
+@dataclass
+class _ForwardingView:
+    lab: NetworkLab
+    links: Dict[Tuple[str, str], Link]
+    trees: dict = field(default_factory=dict)
+    carrier: dict = field(default_factory=dict)
+    vlan_ports: dict = field(default_factory=dict)
+    paths: dict = field(default_factory=dict)
+    address_owners: dict = field(default_factory=dict)
+
+
 # This context is intentionally external to NetworkLab: saved labs, snapshots,
 # copies and undo history must never contain a derived topology cache. Server
 # operations already hold the server's lab lock throughout each calculation.
@@ -165,6 +189,7 @@ def _scoped_forwarding(method):
 class NetworkLab:
     def __init__(self) -> None:
         self.devices: Dict[str, Device] = {}
+        self._next_session_expiry: Optional[float] = None
         self.links: List[Link] = []
         self.notes: Dict[str, dict] = {}
         self.events: List[str] = []
@@ -172,6 +197,15 @@ class NetworkLab:
         self.packet_counter: int = 0
         from .simulation import defaults as simulation_defaults
         self.simulation=simulation_defaults()
+        from .defensive_soc import defaults as soc_defaults
+        self.defensive_soc=soc_defaults()
+        from .incident_cases import defaults as incident_defaults
+        self.incident_cases=incident_defaults()
+        self.exercise_runner=None
+        self.exercise_archive={"version":1,"evicted":0,"runs":[]}
+        self.enterprise_training=None
+        from .enterprise_archive import defaults as enterprise_archive_defaults
+        self.enterprise_archive=enterprise_archive_defaults()
         self.clusters: Dict[str,dict] = {}
         from .workspace_tools import defaults
         self.workspace_tools=defaults()
@@ -296,6 +330,33 @@ class NetworkLab:
             raise LabError("physical coordinates must be finite and within 0..10000")
         return x,y
 
+    def _physical_device_grid(self, location: str) -> tuple:
+        kind = self.physical_locations.get(location, {}).get("type")
+        return (200.0, 160.0, 180.0, 100.0, 4) if kind == "icp" else (275.0, 90.0, 120.0, 110.0, 5)
+
+    @staticmethod
+    def _physical_grid_position(grid: tuple, count: int) -> Tuple[float, float]:
+        x, y, dx, dy, columns = grid
+        rows = int((10000 - y) // dy) + 1
+        blocks = (int((10000 - x) // dx) + 1) // columns
+        row, column = divmod(count, columns)
+        block, row = divmod(row, rows)
+        return x + (columns * (block % blocks) + column) * dx, y + row * dy
+
+    def _saved_physical_device_position(self, location: str, x: float, y: float) -> Tuple[float, float]:
+        x, y = float(x), float(y)
+        kind = self.physical_locations.get(location, {}).get("type")
+        if y > 10000 and math.isfinite(y) and math.isfinite(x) and kind != "closet":
+            # Older files could contain generated rows beyond the placement bound.
+            # Remap that exact grid pattern and preserve valid explicit positions.
+            grid = self._physical_device_grid(location)
+            x0, y0, dx, dy, columns = grid
+            row, extra_y = divmod(y - y0, dy)
+            column, extra_x = divmod(x - x0, dx)
+            if extra_x == extra_y == 0 and 0 <= column < columns:
+                x, y = self._physical_grid_position(grid, int(row) * columns + int(column))
+        return self._physical_coordinates(x, y)
+
     def _physical_location(self, location: str) -> dict:
         if location not in self.physical_locations:
             raise LabError("unknown physical location "+str(location))
@@ -397,8 +458,7 @@ class NetworkLab:
         in_closet=location in self.physical_locations and self.physical_locations[location]["type"]=="closet"
         in_icp=location in self.physical_locations and self.physical_locations[location]["type"]=="icp"
         count=sum(1 for loc in self.device_locations.values() if loc==location)
-        x,y=(28.0,24.0) if in_closet else ((200.0+(count%4)*180.0,160.0+(count//4)*100.0)
-              if in_icp else (275.0+(count%5)*120.0,90.0+(count//5)*110.0))
+        x,y=(28.0,24.0) if in_closet else self._physical_grid_position(self._physical_device_grid(location), count)
         return {"x":x,"y":y,"surface":("rack" if kind in {"router","switch"} else "table") if in_closet else ("cabinet" if in_icp else "floor"),"shelf":None}
 
     def add_physical_location(self, kind: str, name: str, parent: Optional[str]="intercity") -> str:
@@ -543,9 +603,19 @@ class NetworkLab:
 
     def reset(self) -> None:
         self.devices.clear();self.links.clear();self.notes.clear();self.events.clear()
+        self._next_session_expiry = None
         self.packet_events.clear();self.packet_counter=0
         from .simulation import defaults as simulation_defaults
         self.simulation=simulation_defaults()
+        from .defensive_soc import defaults as soc_defaults
+        self.defensive_soc=soc_defaults()
+        from .incident_cases import defaults as incident_defaults
+        self.incident_cases=incident_defaults()
+        self.exercise_runner=None
+        self.exercise_archive={"version":1,"evicted":0,"runs":[]}
+        self.enterprise_training=None
+        from .enterprise_archive import defaults as enterprise_archive_defaults
+        self.enterprise_archive=enterprise_archive_defaults()
         self.physical_locations=self._initial_physical_locations()
         self.device_locations.clear()
         self.physical_device_details.clear()
@@ -587,7 +657,14 @@ class NetworkLab:
         d = self._device(device)
         if d.kind != "server":
             raise LabError("DNS service requires a server")
+        from .device_services import enabled as service_enabled
+        from .runtime import service_changed
+        before = service_enabled(d, "dns")
         d.dns_enabled = bool(enabled)
+        service = d.config.get("services", {}).get("dns")
+        if isinstance(service, dict):
+            service["enabled"] = d.dns_enabled
+        service_changed(self, d, "dns", before, d.dns_enabled)
 
     def dns_record(self, device: str, name: str, ip: str) -> None:
         d = self._device(device)
@@ -596,6 +673,10 @@ class NetworkLab:
         name = self._valid_dns_name(name)
         IPv4Address(ip)
         d.dns_records[name] = ip
+        service = d.config.get("services", {}).get("dns")
+        if service is not None:
+            service.setdefault("records", {})[name] = {"type": "A", "value": ip, "ttl": 300}
+            service.setdefault("cache", {}).clear()
 
     def dns_delete(self, device: str, name: str) -> None:
         d = self._device(device)
@@ -603,31 +684,80 @@ class NetworkLab:
         if name not in d.dns_records:
             raise LabError("DNS record not found")
         del d.dns_records[name]
+        service = d.config.get("services", {}).get("dns")
+        if service is not None:
+            service.get("records", {}).pop(name, None)
+            service.setdefault("cache", {}).clear()
 
     def http_service(self, device: str, enabled: bool) -> None:
         d = self._device(device)
         if d.kind != "server":
             raise LabError("HTTP service requires a server")
+        from .device_services import enabled as service_enabled
+        from .runtime import service_changed
+        before = service_enabled(d, "http")
         d.http_enabled = bool(enabled)
+        service = d.config.get("services", {}).get("http")
+        if service is not None:
+            service["enabled"] = d.http_enabled
+        service_changed(self, d, "http", before, d.http_enabled)
 
     def set_http_page(self, device: str, path: str, content: str) -> None:
         d = self._device(device)
         if d.kind != "server":
             raise LabError("HTTP pages require a server")
-        if not isinstance(path, str) or not path.startswith("/") or "?" in path or "#" in path or len(path) > 120:
-            raise LabError("HTTP page path must begin with / and contain no query or fragment")
+        self._validate_http_path(path)
         if not isinstance(content, str) or not 0 < len(content) <= 20000:
             raise LabError("HTTP page must contain 1-20000 characters")
+        path = "/" if path == "/index.html" else path
         d.http_pages[path] = content
+        d.config.get("http_file_routes", {}).pop(path, None)
 
-    def _transit(self, source: str, target_ip: str, protocol: str, source_port: Optional[int] = 1025, destination_port: Optional[int] = None) -> Tuple[bool, List[str], List[str]]:
+    @staticmethod
+    def _validate_http_path(path: str) -> None:
+        if not isinstance(path, str) or not path.startswith("/") or "?" in path or "#" in path or len(path) > 120:
+            raise LabError("HTTP page path must begin with / and contain no query or fragment")
+
+    def publish_http_file(self, device: str, path: str, file: str) -> None:
+        from .device_config import settings
+        server = self._device(device)
+        if server.kind != "server":
+            raise LabError("HTTP pages require a server")
+        self._validate_http_path(path)
+        if not isinstance(file, str) or file not in settings(server)["files"]:
+            raise LabError("unknown simulated file")
+        path = "/" if path == "/index.html" else path
+        routes = server.config.setdefault("http_file_routes", {})
+        if len(routes) >= 100 and path not in routes:
+            raise LabError("100 published file limit")
+        routes[path] = file
+
+    @_scoped_forwarding
+    def _transit(self, source: str, target_ip: str, protocol: str, source_port: Optional[int] = 1025, destination_port: Optional[int] = None, *, diagnostic: Optional[dict] = None) -> Tuple[bool, List[str], List[str]]:
         d = self._device(source)
+        observed = forwarding_evidence.transit(self, source, target_ip, protocol, source_port, destination_port)
+        if diagnostic is not None:
+            diagnostic.pop("failed_route", None)
         if not d.powered:
+            if observed is not None:
+                forwarding_evidence.hop(observed, "forward", source, None, target_ip)["failure"] = "source_power_off"
+            if diagnostic is not None:
+                diagnostic.update(stage="source", reason={"code":"source_power_off","device":source})
             return False, [source, "power-off"], []
         origin_ip = self._source_ip_for_destination(source, target_ip)
         if origin_ip is None:
+            if observed is not None:
+                forwarding_evidence.hop(observed, "forward", source, None, target_ip)["failure"] = "no_source_route"
+            if diagnostic is not None:
+                diagnostic.update(stage="source", reason={"code":"no_source_route","device":source})
             return False, [source, "no-route"], []
         meta = {"translated_source": origin_ip, "final_destination": target_ip,"source_port":source_port,"destination_port":destination_port}
+        if observed is not None:
+            observed["source_ip"] = origin_ip
+            meta["_forwarding_evidence"] = (observed, "forward")
+        if diagnostic is not None:
+            diagnostic.update(stage="forward", hops=[], reason=None)
+            meta["_diagnostic"] = diagnostic
         ok, forward = self._forward(source, target_ip, set(), [], origin_ip, protocol, None, meta)
         if not ok:
             return False, forward, []
@@ -636,28 +766,38 @@ class NetworkLab:
             return True, forward, [source]
         reply_src = meta.get("final_destination", target_ip)
         reply_dst = meta.get("translated_source", origin_ip)
-        ok_back, backward = self._forward(receiver, reply_dst, set(), [], reply_src, protocol, None, {"source_port":meta.get("destination_port",destination_port),"destination_port":source_port})
+        reply_meta = {"source_port":meta.get("destination_port",destination_port),"destination_port":source_port}
+        if observed is not None:
+            reply_meta["_forwarding_evidence"] = (observed, "reply")
+        if diagnostic is not None:
+            diagnostic.update(stage="reply", hops=[], reason=None)
+            reply_meta["_diagnostic"] = diagnostic
+        ok_back, backward = self._forward(receiver, reply_dst, set(), [], reply_src, protocol, None, reply_meta)
         return ok_back, forward, backward
 
-    def _packet_event(self, protocol: str, src: str, dst: str, detail: str, ok: bool = True, capture: bool = True) -> None:
+    def _packet_event(self, protocol: str, src: str, dst: str, detail: str, ok: bool = True, capture: bool = True, *, headers: Optional[dict] = None) -> None:
         self.packet_counter += 1
         self.packet_events.append({
             "seq": self.packet_counter, "time": round(self.packet_counter * 0.001, 3),
             "protocol": protocol, "source": src, "destination": dst,
             "detail": detail, "ok": bool(ok),
         })
+        if headers is not None:
+            self.packet_events[-1]["headers"] = deepcopy(headers)
         self.packet_events = self.packet_events[-256:]
         if capture:
             from .simulation import record_external
             record_external(self,self.packet_events[-1])
+            from .defensive_soc import packet
+            packet(self,self.packet_events[-1])
 
-    def _trace_packet(self, protocol: str, path: List[str], detail: str, ok: bool = True) -> None:
+    def _trace_packet(self, protocol: str, path: List[str], detail: str, ok: bool = True, *, headers: Optional[dict] = None) -> None:
         if len(path) <= 1:
             name = path[0] if path else ""
-            self._packet_event(protocol, name, name, detail, ok)
+            self._packet_event(protocol, name, name, detail, ok, headers=headers)
             return
         for a, b in zip(path, path[1:]):
-            self._packet_event(protocol, a, b, detail, ok)
+            self._packet_event(protocol, a, b, detail, ok, headers=headers)
 
     def send_simple_pdu(self, source: str, destination: str) -> dict:
         self._device(source)
@@ -679,6 +819,7 @@ class NetworkLab:
             if "Unresolved" in str(exc):raise
             raise LabError("Host Name Unresolved ("+str(exc)+")") from exc
 
+    @_scoped_forwarding
     def http_request(self, source: str, raw_url: str) -> dict:
         client = self._device(source)
         if client.kind not in {"pc", "server"}:
@@ -686,7 +827,10 @@ class NetworkLab:
         if not isinstance(raw_url, str) or len(raw_url) > 2048:
             raise LabError("Invalid URL")
         text = raw_url.strip()
-        parsed = urlsplit(text if "://" in text else "http://"+text)
+        try:
+            parsed = urlsplit(text if "://" in text else "http://"+text)
+        except ValueError as exc:
+            raise LabError("Invalid URL") from exc
         if parsed.scheme not in {"http","https"} or not parsed.hostname or parsed.username or parsed.password:
             raise LabError("Only simulated http:// URLs are supported")
         try:
@@ -706,14 +850,26 @@ class NetworkLab:
         selected_port=parsed.port or (443 if parsed.scheme=="https" else 80)
         expected_port=443 if parsed.scheme=="https" else 80
         if selected_port!=expected_port and not any(r['external_port']==selected_port and r['internal_port']==expected_port and r['protocol'] in ('tcp','both') for r in server.config.get('port_forwards',{}).values()):raise LabError("HTTP service is not listening on that port")
-        ok, go, ret = self._transit(source, address, "tcp",destination_port=parsed.port or (443 if parsed.scheme=="https" else 80))
-        self._trace_packet("TCP", go, "HTTP connection", ok)
+        diagnostic = {}
+        ok, go, ret = self._transit(source, address, "tcp", destination_port=selected_port,
+                                    diagnostic=diagnostic)
         if not ok:
-            raise LabError("Web Server Unreachable")
+            failed_path = ret or go
+            if len(failed_path) >= 2 and failed_path[-1] not in self.devices:
+                # The forwarding trace ends in a reason marker, not a device hop.
+                if len(failed_path) > 2:
+                    self._trace_packet("TCP", failed_path[:-1], "HTTP connection", True)
+                node, reason = failed_path[-2:]
+                self._packet_event("TCP", node, node, "HTTP connection dropped: " + reason, False)
+            else:
+                self._trace_packet("TCP", failed_path, "HTTP connection failed", False)
+            reason = diagnostic.get("reason") or {"code":"transport_unreachable"}
+            raise HttpTransitError(address, {**reason, "stage":diagnostic.get("stage","forward")})
+        self._trace_packet("TCP", go, "HTTP connection", True)
         if go and go[-1] in self.devices:server=self.devices[go[-1]]
-        from .device_services import profile,service
-        managed=profile(server) in {'home-router','meraki','controller','wlc','observer','firewall','iox-router'}
-        if server.kind != "server" and not managed or not service(server,parsed.scheme).get('enabled'):
+        from .device_services import profile, managed_web, web_endpoint, listening
+        managed=managed_web(server)
+        if not web_endpoint(server) or not listening(server,parsed.scheme):
             self._packet_event("HTTP", source, server.name, "Service disabled", False)
             raise LabError("HTTP Service Unavailable")
         path = parsed.path or "/"
@@ -724,10 +880,23 @@ class NetworkLab:
             for blocked in self.devices[node].config.get('url_blocks',[]):
                 if blocked['url'] in raw_url and blocked['host'] in ('any',self._source_ip_for_destination(source,address)):
                     self._packet_event('HTTP',source,node,'URL blocked',False);raise LabError('URL blocked by firewall')
-        page = server.http_pages.get(path)
+        file = server.config.get("http_file_routes", {}).get(path)
+        if file is None:
+            page = server.http_pages.get(path)
+        else:
+            page = server.config.get("files", {}).get(file)
+            if file == "simulated-ios.bin" and "files" not in server.config:
+                from .device_config import settings
+                page = settings(server)["files"].get(file)
         if managed and path=='/':page='<h1>'+profile(server).replace('-',' ').title()+'</h1><p>Use Manage Device to authenticate and configure this simulated appliance.</p>'
         self._trace_packet("HTTP", go, "GET "+path, page is not None)
         self._trace_packet("HTTP", ret, "Response "+("200" if page is not None else "404"), page is not None)
+        if server.kind == "server":
+            access_log = server.config.setdefault("http_access_log", [])
+            access_log.append({"client": source, "method": "GET", "path": path[:512],
+                               "status": 200 if page is not None else 404,
+                               "packet_sequence": self.packet_counter})
+            del access_log[:-64]
         if page is None:
             return {"ok": False, "status": 404, "url": raw_url, "resolved_ip": address,
                     "html": "<h1>404 Not Found</h1>", "server": server.name}
@@ -812,6 +981,8 @@ class NetworkLab:
         del self.devices[old]
         d.name = new
         self.devices[new] = d
+        from .runtime import rename_endpoint
+        rename_endpoint(self, old, new)
         if old in self.device_locations:
             self.device_locations[new] = self.device_locations.pop(old)
         if old in self.physical_device_details:
@@ -834,6 +1005,7 @@ class NetworkLab:
             payload=task.get("payload",{})
             key="device" if task.get("operation")=="device-config" else "source"
             if payload.get(key)==old:payload[key]=new
+            if task.get("operation")=="device-config" and payload.get("server")==old:payload["server"]=new
         if self.simulation["pending"]:
             from .simulation import reset
             reset(self)
@@ -843,6 +1015,8 @@ class NetworkLab:
 
     def remove_device(self, name: str) -> None:
         device = self._device(name)
+        from .runtime import close_endpoint
+        close_endpoint(self, name, "endpoint_removed")
         groups=self.workspace_tools.get("diagram",{}).get("groups",{})
         for key,g in list(groups.items()):
             g["members"]=[n for n in g["members"] if n!=name]
@@ -955,6 +1129,7 @@ class NetworkLab:
             d.name=candidate
             d.x,d.y=x,y
             d.arp_table.clear();d.mac_table.clear();d.nat_sessions.clear()
+            d.runtime=None
             for iface in d.interfaces.values(): iface.mac=_mac()
             for pool in d.dhcp_pools.values(): pool.leases.clear()
             clones[name]=(candidate,d)
@@ -1064,6 +1239,8 @@ class NetworkLab:
             return
         d.powered = on
         if not on:
+            from .runtime import close_endpoint
+            close_endpoint(self, device, "endpoint_power_off")
             d.arp_table.clear()
             d.mac_table.clear()
             d.nat_sessions.clear()
@@ -1075,6 +1252,8 @@ class NetworkLab:
 
     def power_cycle_all(self) -> None:
         """Reboot all devices without erasing their configured network parameters."""
+        from .runtime import close_endpoint
+        close_endpoint(self, None, "endpoint_restarted")
         for d in list(self.devices.values()):
             d.powered = self.physical_device_details.get(d.name,{}).get("surface")!="shelf"
             if d.powered and d.config:
@@ -1091,7 +1270,14 @@ class NetworkLab:
 
     def link_operational(self, link: Link) -> bool:
         from .hardware import physical_status
-        return physical_status(self,link)[0]
+        current = _forwarding_context.get()
+        if current is None or current.lab is not self:
+            return physical_status(self, link)[0]
+        key = id(link)
+        carrier = current.carrier
+        if key not in carrier:
+            carrier[key] = physical_status(self, link)[0]
+        return carrier[key]
 
     def link_status(self, link: Link) -> dict:
         from .physical_distance import cable_length
@@ -1129,7 +1315,7 @@ class NetworkLab:
         access needs external synchronization, as it did before this cache.
         """
         current = _forwarding_context.get()
-        if current is not None and current[0] is self:
+        if current is not None and current.lab is self:
             yield
             return
         links = {}
@@ -1137,7 +1323,8 @@ class NetworkLab:
             for endpoint in link.endpoints():
                 # Match the original first-link behavior even for malformed labs.
                 links.setdefault(endpoint, link)
-        token = _forwarding_context.set((self, links, {}))
+        # Keep all derived forwarding lookups within this unchanged topology.
+        token = _forwarding_context.set(_ForwardingView(self, links))
         try:
             yield
         finally:
@@ -1146,8 +1333,8 @@ class NetworkLab:
     def link_for(self, device: str, iface: str) -> Optional[Link]:
         endpoint = self._physical_endpoint(device, iface)
         current = _forwarding_context.get()
-        if current is not None and current[0] is self:
-            return current[1].get(endpoint)
+        if current is not None and current.lab is self:
+            return current.links.get(endpoint)
         for link in self.links:
             if endpoint in link.endpoints():
                 return link
@@ -1184,13 +1371,15 @@ class NetworkLab:
         self.recompute_ospf()
         return d.interfaces[name]
 
-    def set_interface_state(self, device: str, iface: str, up: bool) -> None:
+    def set_interface_state(self, device: str, iface: str, up: bool, *, record: bool = False) -> None:
         p=self._iface(device,iface)
         changed=p.admin_up!=up;p.admin_up=up
         self.recompute_ospf()
-        if changed and self._device(device).config.get("syslog_host"):
+        if changed and (record or self._device(device).config.get("syslog_host")):
             from .device_services import emit_log
-            emit_log(self,device,iface+(" up" if up else " down"))
+            from .interface_evidence import interface_state
+            emit_log(self, device, iface + (" up" if up else " down"),
+                     evidence={"kind": "interface_state", **interface_state(self, device, iface)})
 
     def set_gateway(self, device: str, gateway: str) -> None:
         IPv4Address(gateway)
@@ -1411,23 +1600,39 @@ class NetworkLab:
         if direction == "in": p.ip_access_group_in = None if acl is None else str(acl)
         else: p.ip_access_group_out = None if acl is None else str(acl)
 
-    def acl_permits(self, device: str, acl: str, src: str, dst: str, protocol: str = "ip", source_port=None, destination_port=None) -> bool:
+    def acl_permits(self, device: str, acl: str, src: str, dst: str, protocol: str = "ip",
+                    source_port=None, destination_port=None, *, evidence=None) -> bool:
         d=self._device(device); rules=d.acls.get(str(acl))
-        if rules is None: return True
+        if rules is None:
+            if evidence is not None:
+                evidence.update(action="permit", match="missing_acl")
+            return True
         sip,dip=IPv4Address(src),IPv4Address(dst); protocol=protocol.lower()
         for r in sorted(rules,key=lambda x:x.sequence):
             if r.protocol not in {"ip", protocol}: continue
             if sip not in IPv4Network(r.src) or dip not in IPv4Network(r.dst): continue
             from .acl_ports import matches
             if not matches(r.source_port,source_port) or not matches(r.destination_port,destination_port):continue
+            if evidence is not None:
+                evidence.update(action=r.action, match="rule", rule=vars(r).copy())
             return r.action == "permit"
+        if evidence is not None:
+            evidence.update(action="deny", match="implicit")
         return False  # IOS implicit deny
 
-    def _acl_interface_permits(self, device: str, iface: Optional[str], direction: str, src: str, dst: str, protocol: str, source_port=None, destination_port=None) -> bool:
+    def _acl_interface_permits(self, device: str, iface: Optional[str], direction: str, src: str, dst: str,
+                               protocol: str, source_port=None, destination_port=None, *, filters=None) -> bool:
         if not iface: return True
         p=self._iface(device,iface)
         acl=p.ip_access_group_in if direction == "in" else p.ip_access_group_out
-        return True if not acl else self.acl_permits(device,acl,src,dst,protocol,source_port,destination_port)
+        if not acl:
+            return True
+        evidence = None
+        if filters is not None:
+            evidence = {"interface": iface, "direction": direction, "acl": acl, "source": src, "destination": dst,
+                        "protocol": protocol, "source_port": source_port, "destination_port": destination_port}
+            filters.append(evidence)
+        return self.acl_permits(device, acl, src, dst, protocol, source_port, destination_port, evidence=evidence)
 
     def set_nat_role(self, device: str, iface: str, role: Optional[str]) -> None:
         d=self._device(device)
@@ -1817,8 +2022,8 @@ class NetworkLab:
         if not self._switch_link_base_allows_vlan(switch, iface, vlan):
             return "disabled"
         current = _forwarding_context.get()
-        if current is not None and current[0] is self:
-            trees = current[2]
+        if current is not None and current.lab is self:
+            trees = current.trees
             if vlan not in trees:
                 trees[vlan] = self.spanning_tree(vlan)
             st = trees[vlan]
@@ -1861,6 +2066,16 @@ class NetworkLab:
         return link is not None and self.link_operational(link)
 
     def _port_allows_vlan(self, dev: str, iface: str, vlan: int) -> bool:
+        current = _forwarding_context.get()
+        if current is None or current.lab is not self:
+            return self._check_port_vlan(dev, iface, vlan)
+        key = (dev, iface, vlan)
+        ports = current.vlan_ports
+        if key not in ports:
+            ports[key] = self._check_port_vlan(dev, iface, vlan)
+        return ports[key]
+
+    def _check_port_vlan(self, dev: str, iface: str, vlan: int) -> bool:
         d, p = self._device(dev), self._iface(dev, iface)
         if not self._iface_effective_up(dev, iface):
             return False
@@ -1882,15 +2097,26 @@ class NetworkLab:
 
     @_scoped_forwarding
     def l2_path(self, start: Tuple[str, str], goal: Tuple[str, str]) -> Optional[List[Tuple[str, str]]]:
+        current = _forwarding_context.get()
+        if current is None or current.lab is not self:
+            return self._find_l2_path(start, goal)
+        key = (start, goal)
+        if key not in current.paths:
+            path = self._find_l2_path(start, goal)
+            current.paths[key] = tuple(path) if path is not None else None
+        path = current.paths[key]
+        return list(path) if path is not None else None
+
+    def _find_l2_path(self, start: Tuple[str, str], goal: Tuple[str, str]) -> Optional[List[Tuple[str, str]]]:
         self._iface(*start); self._iface(*goal)
         vlan = self.infer_vlan(start)
         if self.infer_vlan(goal) != vlan:
             return None
-        queue = [start]
+        queue = deque([start])
         seen = {start}
         previous: Dict[Tuple[str, str], Optional[Tuple[str, str]]] = {start: None}
         while queue:
-            cur = queue.pop(0)
+            cur = queue.popleft()
             if cur == goal:
                 path: List[Tuple[str, str]] = []
                 node: Optional[Tuple[str, str]] = cur
@@ -1944,6 +2170,14 @@ class NetworkLab:
 
     def owner_of_ip(self, ip: str) -> Optional[Tuple[str, str]]:
         target = IPv4Address(ip)
+        current = _forwarding_context.get()
+        if current is None or current.lab is not self:
+            return self._find_ip_owner(target)
+        if target not in current.address_owners:
+            current.address_owners[target] = self._find_ip_owner(target)
+        return current.address_owners[target]
+
+    def _find_ip_owner(self, target: IPv4Address) -> Optional[Tuple[str, str]]:
         for d in self.devices.values():
             for iface in d.interfaces.values():
                 if iface.ip and iface.ipv4.ip == target:
@@ -1988,7 +2222,10 @@ class NetworkLab:
     def ping_detailed(self, source: str, target_ip: str) -> dict:
         """Run the same ping as the CLI and return its versioned outcome."""
         from .connectivity import ping
-        return ping(self, source, target_ip)
+        result=ping(self, source, target_ip)
+        from .defensive_soc import connectivity
+        connectivity(self,result)
+        return result
 
     @_scoped_forwarding
     def traceroute(self, source: str, target_ip: str) -> Tuple[bool, str]:
@@ -2003,11 +2240,24 @@ class NetworkLab:
     def _forward(self, device: str, dst: str, visited: Set[str], trace: List[str], src: Optional[str] = None, protocol: str = "ip", incoming_iface: Optional[str] = None, meta: Optional[dict] = None) -> Tuple[bool, List[str]]:
         if meta is None: meta={}
         diagnostic = meta.get("_diagnostic")
+        capture = meta.get("_forwarding_evidence")
+        step = forwarding_evidence.hop(*capture, device, incoming_iface, dst) if capture is not None else None
+        filters = step["filters"] if step is not None else None
         if diagnostic is not None:
             diagnostic["hops"].append(device)
-        def fail(code: str, marker: str, **details) -> Tuple[bool, List[str]]:
+        def fail(code: str, marker: str, *, failed_route: Optional[Route] = None,
+                 attached_endpoint: Optional[Tuple[str, str]] = None, **details) -> Tuple[bool, List[str]]:
+            if step is not None:
+                step["failure"] = code
             if diagnostic is not None:
+                if attached_endpoint is not None:
+                    from .interface_evidence import failed_attachment
+                    observed = failed_attachment(self, *attached_endpoint)
+                    if observed is not None:
+                        details["attachment"] = observed
                 diagnostic["reason"] = {"code": code, "device": device, **details}
+                if failed_route is not None:
+                    diagnostic["failed_route"] = {"network": failed_route.network, "source": failed_route.source}
             return False, trace + [marker]
         if src is not None: meta.setdefault("translated_source",src)
         if device in visited:
@@ -2016,7 +2266,9 @@ class NetworkLab:
         trace = trace + [device]
         d = self._device(device)
         # Inbound ACL sees the packet as it arrived on the interface.
-        if src and incoming_iface and d.kind == "router" and not self._acl_interface_permits(device, incoming_iface, "in", src, dst, protocol,meta.get("source_port"),meta.get("destination_port")):
+        if src and incoming_iface and d.kind == "router" and not self._acl_interface_permits(
+                device, incoming_iface, "in", src, dst, protocol, meta.get("source_port"),
+                meta.get("destination_port"), filters=filters):
             return fail("acl_in_denied", f"ACL-in-deny({incoming_iface})", interface=incoming_iface)
         # Translate an outside destination before the route lookup.
         if d.kind == "router":
@@ -2030,23 +2282,33 @@ class NetworkLab:
             if not host_permits(d,src,dst,protocol):return fail("host_firewall_denied", "host-firewall-deny")
         owner = self.owner_of_ip(dst)
         if owner and owner[0] == device:
+            if step is not None:
+                step.update(destination=dst, delivered=True)
             meta["final_owner"]=device; meta["final_destination"]=dst
             return True, trace
         if d.kind=="router" and incoming_iface is not None and "ttl" in meta:
             meta["ttl"]-=1
             if meta["ttl"]<=0:return fail("ttl_expired", "TTL-expired")
         route = self.route_for(device, dst)
+        if step is not None:
+            step["destination"] = dst
+            if route is not None:
+                step["route"] = vars(route).copy()
         if not route:
             return fail("no_route", "no-route")
         if route.source == "connected":
             out_if = self._iface(device, route.interface)
+            if step is not None:
+                step["egress"] = out_if.name
             if d.kind == "router":
                 from .port_forwarding import outbound
                 src=outbound(d,src,dst,protocol,meta)
                 new_src=self._nat_outbound(device,incoming_iface,out_if.name,src,dst,protocol)
                 if new_src != src:
                     src=new_src; meta["translated_source"]=src
-            if src and d.kind == "router" and not self._acl_interface_permits(device, out_if.name, "out", src, dst, protocol,meta.get("source_port"),meta.get("destination_port")):
+            if src and d.kind == "router" and not self._acl_interface_permits(
+                    device, out_if.name, "out", src, dst, protocol, meta.get("source_port"),
+                    meta.get("destination_port"), filters=filters):
                 return fail("acl_out_denied", f"ACL-out-deny({out_if.name})", interface=out_if.name)
             target = self.owner_of_ip(dst)
             if not target:
@@ -2059,38 +2321,50 @@ class NetworkLab:
                 from .industrial_switching import translate
                 src,dst=translate(self,(device,out_if.name),target,src,dst,meta)
                 return self._forward(target[0], dst, visited, trace, src, protocol, target[1], meta)
-            return fail("l2_unreachable", "L2-unreachable", interface=out_if.name)
+            return fail("l2_unreachable", "L2-unreachable", interface=out_if.name, attached_endpoint=target)
         next_hop = route.next_hop
         if not next_hop:
-            return fail("invalid_route", "invalid-route")
+            return fail("invalid_route", "invalid-route", failed_route=route)
         nh_owner = self.owner_of_ip(next_hop)
         if not nh_owner:
-            return fail("next_hop_missing", f"next-hop-{next_hop}-missing", next_hop=next_hop)
+            return fail("next_hop_missing", f"next-hop-{next_hop}-missing", next_hop=next_hop, failed_route=route)
         for iface in d.interfaces.values():
             if self._iface_effective_up(device, iface.name) and iface.ip and IPv4Address(next_hop) in iface.ipv4.network:
                 if self.l2_reachable((device, iface.name), nh_owner):
+                    if step is not None:
+                        step["egress"] = iface.name
                     if d.kind == "router":
                         from .port_forwarding import outbound
                         src=outbound(d,src,dst,protocol,meta)
                         new_src=self._nat_outbound(device,incoming_iface,iface.name,src,dst,protocol)
                         if new_src != src:
                             src=new_src; meta["translated_source"]=src
-                    if src and d.kind == "router" and not self._acl_interface_permits(device, iface.name, "out", src, dst, protocol,meta.get("source_port"),meta.get("destination_port")):
+                    if src and d.kind == "router" and not self._acl_interface_permits(
+                            device, iface.name, "out", src, dst, protocol, meta.get("source_port"),
+                            meta.get("destination_port"), filters=filters):
                         return fail("acl_out_denied", f"ACL-out-deny({iface.name})", interface=iface.name)
                     self._learn_l2_exchange((device, iface.name), nh_owner, str(iface.ipv4.ip), next_hop)
                     return self._forward(nh_owner[0], dst, visited, trace, src, protocol, nh_owner[1], meta)
-        return fail("next_hop_unreachable", f"next-hop-{next_hop}-unreachable", next_hop=next_hop)
+        return fail("next_hop_unreachable", f"next-hop-{next_hop}-unreachable",
+                    next_hop=next_hop, failed_route=route, attached_endpoint=nh_owner)
 
     # ---------- persistence ----------
     def to_dict(self) -> dict:
-        light_cache={}
+        from .hardware import lights, physical_status
+
+        links = []
+        light_cache = {}
+        with self._forwarding_scope():
+            for link in self.links:
+                up, reason = physical_status(self, link)
+                links.append({**asdict(link), "lights": lights(self, link, light_cache),
+                              "up": up, "status": reason})
         return {
             "workspace_tools":deepcopy(self.workspace_tools),
             "activity":deepcopy(self.activity),
             "version": 1,
             "devices": {name: self._device_to_dict(d) for name, d in self.devices.items()},
-            "links": [{**asdict(l), "lights":__import__("netsim.hardware",fromlist=["lights"]).lights(self,l,light_cache),"up": self.link_operational(l),
-                       "status": self.link_status(l)["reason"]} for l in self.links],
+            "links": links,
             "notes": {name: dict(note) for name, note in self.notes.items()},
             "clusters": {key: {"id":c["id"],"name":c["name"],"devices":list(c["devices"]),"parent":c["parent"]} for key,c in self.clusters.items()},
             "physical_locations": {key:dict(loc) for key,loc in self.physical_locations.items()},
@@ -2112,12 +2386,19 @@ class NetworkLab:
                           for key,v in self.icp_panels.items()},
             "events": list(self.events[-200:]),
             "simulation":deepcopy(self.simulation),
+            "defensive_soc":deepcopy(self.defensive_soc),
+            "incident_cases":deepcopy(self.incident_cases),
+            "exercise_runner":deepcopy(self.exercise_runner),
+            "exercise_archive":deepcopy(self.exercise_archive),
+            "enterprise_training":deepcopy(self.enterprise_training),
+            "enterprise_archive":deepcopy(self.enterprise_archive),
             "packet_events": list(self.packet_events), "packet_counter": self.packet_counter,
         }
 
     def _device_to_dict(self, d: Device) -> dict:
         return {
             "name": d.name, "kind": d.kind, "model": d.model, "x": d.x, "y": d.y, "powered": d.powered,
+            **({"runtime": deepcopy(d.runtime)} if d.runtime is not None else {}),
             "interfaces": {n: asdict(i) for n, i in d.interfaces.items()},
             "config":deepcopy(d.config),
             "modules": dict(d.modules),
@@ -2140,13 +2421,18 @@ class NetworkLab:
         Path(path).write_text(json.dumps(self.to_dict(), indent=2))
 
     def load(self, path: str) -> None:
-        data = json.loads(Path(path).read_text())
+        self.load_dict(json.loads(Path(path).read_text()))
+
+    def load_dict(self, data: dict) -> None:
         self.devices = {}
         for name, raw in data.get("devices", {}).items():
             d = Device(name=name, kind=raw["kind"], model=raw.get("model", ""), x=raw.get("x", 200), y=raw.get("y", 160))
             d.powered = bool(raw.get("powered", True))
             from .device_config import validate_saved
             d.config=validate_saved(raw.get("config",{}))
+            if raw.get("runtime") is not None:
+                from .runtime import validate_saved as validate_runtime
+                d.runtime = validate_runtime(raw["runtime"])
             d.interfaces = {n: Interface(**v) for n, v in raw.get("interfaces", {}).items()}
             from .hardware import validate_port
             for p in d.interfaces.values():validate_port(p)
@@ -2277,7 +2563,7 @@ class NetworkLab:
             defaults=self._physical_placement_default(d.kind,location)
             raw=raw_details.get(name,{})
             if not isinstance(raw,dict):raise LabError("invalid device physical placement")
-            x,y=self._physical_coordinates(raw.get("x",defaults["x"]),raw.get("y",defaults["y"]))
+            x,y=self._saved_physical_device_position(location,raw.get("x",defaults["x"]),raw.get("y",defaults["y"]))
             surface=raw.get("surface",defaults["surface"]);shelf=raw.get("shelf")
             self.physical_device_details[name]={"x":x,"y":y,"surface":"floor","shelf":None}
             self.physical_mount_device(name,surface,shelf)
@@ -2319,6 +2605,21 @@ class NetworkLab:
         self.packet_counter = int(data.get("packet_counter", len(self.packet_events)))
         from .simulation import load as load_simulation
         self.simulation=load_simulation(self,data.get("simulation"))
+        from .runtime import validate_connections, schedule_expiry
+        validate_connections(self)
+        schedule_expiry(self)
+        from .defensive_soc import load as load_soc
+        self.defensive_soc=load_soc(data.get("defensive_soc"))
+        from .incident_cases import load as load_incidents
+        self.incident_cases=load_incidents(data.get("incident_cases"),self.defensive_soc)
+        from .exercise_runner import load as load_exercise
+        self.exercise_runner=load_exercise(data.get("exercise_runner"))
+        from .exercise_runner import load_archive
+        self.exercise_archive=load_archive(data.get("exercise_archive"),self.exercise_runner)
+        from .enterprise_training import load as load_enterprise
+        self.enterprise_training=load_enterprise(data.get("enterprise_training"))
+        from .enterprise_archive import load as load_enterprise_archive
+        self.enterprise_archive=load_enterprise_archive(data.get("enterprise_archive"),self.enterprise_training)
         self.recompute_ospf()
 
     # ---------- helpers ----------

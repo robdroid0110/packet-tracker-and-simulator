@@ -118,6 +118,11 @@ def validate_activity(obj):
             "pages": clean_pages, "completed_pages": sorted(set(done)),
             "checks": validated, "vendor_criterion_count": total_criteria}
 
+def activity_identity(activity):
+    """Stable identity of the instruction/check definition, excluding study progress."""
+    return _fingerprint({key: value for key, value in activity.items() if key != "completed_pages"})
+
+
 def progress(lab):
     activity = lab.activity
     if not activity:
@@ -133,7 +138,7 @@ def progress(lab):
                 passed += 1
         except ValueError:
             unresolved += 1
-    return {"title": activity["title"], "source_version": activity["source_version"],
+    return {"activity_id": activity_identity(activity), "title": activity["title"], "source_version": activity["source_version"],
             "pages": deepcopy(activity["pages"]),
             "completed_pages": list(activity["completed_pages"]),
             "reviewed_pages": len(activity["completed_pages"]),

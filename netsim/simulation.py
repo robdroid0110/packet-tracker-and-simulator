@@ -7,8 +7,9 @@ creation. Back is an inspection cursor, not a rollback of network history.
 from __future__ import annotations
 from copy import deepcopy
 from ipaddress import IPv4Address
-import math,re,time,uuid
-from .model import LabError
+import math,re,shlex,time,uuid
+from urllib.parse import urlsplit
+from .model import HttpTransitError, LabError
 
 APPLICATIONS={'ICMP':('icmp',0),'TCP':('tcp',0),'UDP':('udp',0),'DNS':('udp',53),
  'HTTP':('tcp',80),'HTTPS':('tcp',443),'FTP':('tcp',21),'SFTP':('tcp',22),
@@ -98,18 +99,36 @@ def plan(lab,p):
  candidate=deepcopy(lab);candidate.simulation['mode']='realtime'
  if p.get('task'):
   task=p['task'];payload=task['payload'];before=candidate.packet_counter
+  console_http=task['operation']=='device-config' and _scheduled_web_url(task['operation'],payload) is not None
   try:
    if task['operation']=='http':output=candidate.http_request(payload['source'],payload['url'])
    elif task['operation']=='ping':
     verification=candidate.ping_detailed(payload['source'],payload['destination_ip'])
     output={'ok':verification['reachable'],'message':verification['message'],'verification':verification}
+   elif console_http:
+    # The scheduler already owns an isolated candidate for this HTTP request.
+    from .host_commands import execute
+    output=execute(candidate,payload['device'],payload['command'])
    else:
     from .device_config import action as configure
     output=configure(candidate,payload)
    result={'ok':output.get('ok',True) if isinstance(output,dict) else True,'output':output}
+  except HttpTransitError as exc:
+   result={'ok':False,'message':str(exc),'output':exc.result()}
   except LabError as exc:result={'ok':False,'message':str(exc)}
+  else:
+   if console_http:
+    from .device_config import validate_saved
+    for name,device in candidate.devices.items():
+     if device.config!=lab.devices[name].config:
+      validate_saved(device.config)
   result['status']='Successful' if result['ok'] else 'Failed'
-  messages=[(e['protocol'],e['source'],e['destination'],e['detail'],e['ok']) for e in candidate.packet_events if e['seq']>before]
+  captured=[e for e in candidate.packet_events if e['seq']>before]
+  messages=[(e['protocol'],e['source'],e['destination'],e['detail'],e['ok']) for e in captured]
+  # Keep modeled endpoint and transport headers where the application supplied
+  # them, including DNS inside an HTTP request and AAA inside a remote login.
+  result['_packet_headers']={index:deepcopy(e['headers']) for index,e in enumerate(captured)
+                             if 'headers' in e}
   if not messages:messages=[(p['protocol'],p['source'],p.get('destination') or p['source'],str(result.get('message','Operation completed')),result['ok'])]
   result['_device_updates']={name:candidate._device_to_dict(d) for name,d in candidate.devices.items() if name in lab.devices and vars(d)!=vars(lab.devices[name])}
   return messages,result,{}
@@ -161,11 +180,17 @@ def dispatch(lab,ident):
  s=lab.simulation;p=s['pdus'][ident];p['status']='In Progress';p['runs']+=1
  try:messages,result,dynamics=plan(lab,p)
  except (LabError,ValueError) as exc:messages=[(p['protocol'],p['source'],p.get('destination') or p['source'],str(exc),False)];result={'ok':False,'status':'Failed','message':str(exc)};dynamics={}
+ packet_headers=result.pop('_packet_headers',{})
+ output=result.get('output')
+ resolved_http_ip=output.get('resolved_ip') if (
+  p['protocol'] in ('HTTP','HTTPS') and isinstance(output,dict)) else None
  for index,(protocol,source,dest,detail,ok) in enumerate(messages):
   reply=any(word in detail.lower() for word in ('reply','syn ack','response'))
   task=p.get('task',{}).get('payload',{});ipv6=':' in task.get('destination_ip','')
-  source_address=p['source_ip'] or lab._source_ip_for_destination(p['source'],p['destination_ip'])
   target_address=p['destination_ip']
+  if resolved_http_ip and protocol in ('HTTP','TCP'):
+   target_address=resolved_http_ip
+  source_address=p['source_ip'] or lab._source_ip_for_destination(p['source'],target_address)
   if ipv6:
    source_address=next((i.ipv6.split('/')[0] for i in lab.devices[p['source']].interfaces.values() if i.ipv6),None);target_address=task['destination_ip']
   headers={'ethernet':{'model':'derived from forwarding path'},'direction':'reply' if reply else 'request'}
@@ -175,6 +200,7 @@ def dispatch(lab,ident):
   else:
    headers['ipv6' if ipv6 else 'ipv4']={'source':target_address if reply else source_address,'destination':source_address if reply else target_address,('hop_limit' if ipv6 else 'ttl'):p['ttl'],'tos':p['tos'],'length':p['size']}
    headers['transport']={'protocol':'icmpv6' if ipv6 else APPLICATIONS[p['protocol']][0],'source_port':p['destination_port'] if reply else p['source_port'],'destination_port':p['source_port'] if reply else p['destination_port'],'sequence':p['sequence']}
+  if index in packet_headers:headers=packet_headers[index]
   s['pending'].append({'pdu':ident,'protocol':protocol,'source':source,'destination':dest,'detail':detail,'ok':ok,
    'headers':headers,
    'color':p['color'],'qos':p['tos']>>2,'final':index==len(messages)-1,
@@ -206,6 +232,8 @@ def step(lab):
   '4':'Not applicable to ARP' if arp else event['headers'].get('transport',{}).get('protocol',event['protocol']).upper(),
   '5':'No independent session model','6':'No independent presentation model','7':'Not applicable to ARP' if arp else event['protocol']})
  lab.packet_events[-1].update(deepcopy(event))
+ from .defensive_soc import packet as soc_packet
+ soc_packet(lab,event)
  s['events'].append(event);s['events']=s['events'][-MAX_EVENTS:];s['cursor']=len(s['events']);s['last_event']=event
  if final and p:
   updates=result.pop('_device_updates',{}) if result else {}
@@ -217,8 +245,13 @@ def step(lab):
    restored=read_lab(saved)
    for name in updates:
     if name in lab.devices:lab.devices[name]=restored.devices[name]
+   lab._next_session_expiry=restored._next_session_expiry
   p['result']=result;p['status']=result['status'];event['result']=deepcopy(result)
-
+  from .defensive_soc import scheduled as soc_scheduled
+  soc_scheduled(lab,p,result,event)
+ if lab._next_session_expiry is not None:
+  from .runtime import expire
+  expire(lab)
  return event
 
 def advance(lab,seconds=0,limit=1000):
@@ -230,6 +263,9 @@ def advance(lab,seconds=0,limit=1000):
   step(lab);count+=1
  if count>=limit and (s['pending'] or any(x<=target for x in due)):raise LabError('event budget reached; advance a shorter time interval')
  delta=max(0,target-s['time']);s['time']+=delta;s['master_time']+=delta
+ if lab._next_session_expiry is not None:
+  from .runtime import expire
+  expire(lab)
  return count
 
 def sync(lab):
@@ -357,19 +393,61 @@ def load(lab,raw):
  s['playing']=False
  return s
 
-CLIENT_ACTIONS={'modbus_send','cip_request','host_command','transfer','mail_send','mail_receive','aaa_authenticate','clock_sync','snmp','remote_cli','historian_collect'}
+CLIENT_ACTIONS={'modbus_send','cip_request','host_command','transfer','mail_send','mail_receive','aaa_authenticate','clock_sync','snmp','remote_cli','remote_login','historian_collect','runtime_session_open','runtime_session_probe'}
+
+def _scheduled_web_url(operation, payload):
+ if operation == 'http':
+  return payload.get('url')
+ if operation == 'device-config' and payload.get('action') == 'host_command':
+  try:
+   args = shlex.split(str(payload.get('command', '')))
+  except ValueError:
+   return None
+  if len(args) == 2 and args[0].lower() == 'curl':
+   return args[1]
+ return None
+
 
 def enqueue_task(lab,operation,payload):
  source=payload.get('source') if operation in ('http','ping') else payload.get('device')
  lab._device(source)
- protocol='HTTP' if operation=='http' else 'ICMP' if operation=='ping' else {'modbus_send':'TCP','cip_request':'TCP','host_command':'TCP','transfer':payload.get('protocol','TFTP').upper(),'mail_send':'SMTP','mail_receive':'POP3','aaa_authenticate':payload.get('protocol','RADIUS').upper(),'clock_sync':payload.get('protocol','NTP').upper(),'snmp':'SNMP','remote_cli':payload.get('protocol','SSH').upper(),'historian_collect':'TCP'}[payload['action']]
+ action=payload.get('action')
+ if action in ('runtime_session_open','runtime_session_probe'):
+  from .runtime import open_parameters,validate_action_fields
+  validate_action_fields(payload)
+  if action=='runtime_session_open':open_parameters(payload)
+ protocol='HTTP' if operation=='http' else 'ICMP' if operation=='ping' else {'modbus_send':'TCP','cip_request':'TCP','host_command':'TCP','transfer':payload.get('protocol','TFTP').upper(),'mail_send':'SMTP','mail_receive':'POP3','aaa_authenticate':payload.get('protocol','RADIUS').upper(),'clock_sync':payload.get('protocol','NTP').upper(),'snmp':'SNMP','remote_cli':payload.get('protocol','SSH').upper(),'remote_login':payload.get('protocol','SSH').upper(),'historian_collect':'TCP','runtime_session_open':payload.get('protocol','SSH').upper(),'runtime_session_probe':'SSH'}[action]
  if protocol not in APPLICATIONS:protocol='UDP'
  ip=payload.get('destination_ip','0.0.0.0')
+ if operation=='device-config' and payload.get('action')=='host_command':
+  command=str(payload.get('command','')).strip().split(maxsplit=1)
+  if command and command[0].lower()=='nslookup':
+   protocol='DNS'
+   ip=lab._device(source).dns_server or '0.0.0.0'
  if ':' in ip:ip='0.0.0.0'  # task payload retains the authoritative IPv6 destination
  if operation=='device-config' and payload.get('server'):
   from .device_services import endpoint
   _,ip=endpoint(lab,payload['server'])
- ident=apply(lab,{'action':'pdu_add','source':source,'destination_ip':ip,'protocol':protocol})
+ fields={'action':'pdu_add','source':source,'destination_ip':ip,'protocol':protocol}
+ if action=='runtime_session_probe':
+  from .runtime import session_for
+  _,session=session_for(lab,source,payload)
+  fields.update(protocol=session['protocol'].upper(),destination_ip=session['destination_ip'],source_port=session['source_port'])
+ url=_scheduled_web_url(operation,payload)
+ if isinstance(url,str):
+  try:
+   parsed=urlsplit(url if '://' in url else 'http://'+url)
+   if parsed.scheme in ('http','https'):
+    fields['protocol']=parsed.scheme.upper()
+    port=parsed.port
+    if port:
+     fields['destination_port']=port
+    if parsed.hostname:
+     fields['destination_ip']=str(IPv4Address(parsed.hostname))
+  except ValueError:
+   # DNS and request validation still run at dispatch in the simulated lab.
+   pass
+ ident=apply(lab,fields)
  p=lab.simulation['pdus'][ident];p['task']={'operation':operation,'payload':deepcopy(payload)}
  p['user_created']=False
  return ident
@@ -378,5 +456,8 @@ def record_external(lab,event):
  s=lab.simulation
  if s['mode']!='realtime':return
  s['time']=round(s['time']+.001,6);s['master_time']=round(s['master_time']+.001,6)
- entry={**deepcopy(event),'time':s['time'],'master_time':s['master_time'],'pdu':None,'color':COLORS.get(event['protocol'],'#7755aa'),'qos':0,'headers':{},'osi':{'7':event['protocol'],'3':'IPv4 forwarding'}}
+ entry={**deepcopy(event),'time':s['time'],'master_time':s['master_time'],'pdu':None,'color':COLORS.get(event['protocol'],'#7755aa'),'qos':0,'headers':deepcopy(event.get('headers',{})),'osi':{'7':event['protocol'],'3':'IPv4 forwarding'}}
  s['events'].append(entry);s['events']=s['events'][-MAX_EVENTS:];s['cursor']=len(s['events']);s['last_event']=entry
+ if lab._next_session_expiry is not None:
+  from .runtime import expire
+  expire(lab)

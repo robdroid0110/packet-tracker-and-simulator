@@ -1,0 +1,24 @@
+{
+  "denied_path": {
+    "code": "acl_in_denied",
+    "device": "R1",
+    "interface": "g0/0"
+  },
+  "workers_started": 1,
+  "http": {
+    "status": 200,
+    "body": "isolated HTTP service",
+    "port": 40605,
+    "links": [
+      "lo"
+    ],
+    "cpu_seconds": 0.065095,
+    "max_rss_kib": 29320
+  },
+  "elapsed_ms": 157.83,
+  "pcap_bytes": 1310,
+  "decoded_http": [
+    "/health",
+    "/health\t200"
+  ]
+}

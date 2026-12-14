@@ -1,0 +1,143 @@
+{
+  "platform": "Linux-7.2.15-arch1-1-x86_64-with-glibc2.44",
+  "python": "3.14.10",
+  "profile": "interface",
+  "devices": 46,
+  "links": 46,
+  "method": "Five direct calls per operation using an in-memory Sessions manager or validate_challenge. Start constructs the reference lab, and rehearsal uses a preconstructed package. No HTTP, GUI, or persistence.",
+  "peak_rss_mib": 30.75,
+  "median": {
+    "start": {
+      "wall_ms": 409.811,
+      "cpu_ms": 408.998
+    },
+    "preview": {
+      "wall_ms": 99.242,
+      "cpu_ms": 99.03
+    },
+    "apply": {
+      "wall_ms": 7.316,
+      "cpu_ms": 7.299
+    },
+    "verify": {
+      "wall_ms": 152.625,
+      "cpu_ms": 152.255
+    },
+    "rehearse": {
+      "wall_ms": 495.752,
+      "cpu_ms": 494.514
+    }
+  },
+  "samples": {
+    "start": [
+      {
+        "wall_ms": 419.513,
+        "cpu_ms": 417.185
+      },
+      {
+        "wall_ms": 407.061,
+        "cpu_ms": 406.1
+      },
+      {
+        "wall_ms": 409.811,
+        "cpu_ms": 408.998
+      },
+      {
+        "wall_ms": 408.801,
+        "cpu_ms": 407.858
+      },
+      {
+        "wall_ms": 410.262,
+        "cpu_ms": 409.401
+      }
+    ],
+    "preview": [
+      {
+        "wall_ms": 101.167,
+        "cpu_ms": 100.958
+      },
+      {
+        "wall_ms": 99.563,
+        "cpu_ms": 99.315
+      },
+      {
+        "wall_ms": 98.727,
+        "cpu_ms": 98.541
+      },
+      {
+        "wall_ms": 99.242,
+        "cpu_ms": 99.03
+      },
+      {
+        "wall_ms": 99.198,
+        "cpu_ms": 98.968
+      }
+    ],
+    "apply": [
+      {
+        "wall_ms": 7.316,
+        "cpu_ms": 7.299
+      },
+      {
+        "wall_ms": 7.477,
+        "cpu_ms": 7.456
+      },
+      {
+        "wall_ms": 7.779,
+        "cpu_ms": 7.748
+      },
+      {
+        "wall_ms": 7.257,
+        "cpu_ms": 7.24
+      },
+      {
+        "wall_ms": 7.296,
+        "cpu_ms": 7.278
+      }
+    ],
+    "verify": [
+      {
+        "wall_ms": 153.521,
+        "cpu_ms": 153.2
+      },
+      {
+        "wall_ms": 150.277,
+        "cpu_ms": 149.919
+      },
+      {
+        "wall_ms": 152.625,
+        "cpu_ms": 152.255
+      },
+      {
+        "wall_ms": 151.607,
+        "cpu_ms": 151.297
+      },
+      {
+        "wall_ms": 152.701,
+        "cpu_ms": 152.378
+      }
+    ],
+    "rehearse": [
+      {
+        "wall_ms": 501.098,
+        "cpu_ms": 500.012
+      },
+      {
+        "wall_ms": 493.918,
+        "cpu_ms": 492.932
+      },
+      {
+        "wall_ms": 495.752,
+        "cpu_ms": 494.514
+      },
+      {
+        "wall_ms": 498.398,
+        "cpu_ms": 497.151
+      },
+      {
+        "wall_ms": 493.128,
+        "cpu_ms": 492.069
+      }
+    ]
+  }
+}
